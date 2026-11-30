@@ -119,7 +119,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const own = ((await readJson(request)) as { own?: unknown } | null)?.own === true
     return (await home.invite(c.device, c.secret, token, own)) ? Response.json({ ws: c.ws, token }, { headers: { 'Cache-Control': 'no-store' } }) : no(403, 'only an owner can invite')
   }
-  if (url.pathname === '/api/erase') return (await home.erase(c.device, c.secret)) ? Response.json({ ok: true }) : no(403, 'only an owner can')
+  if (url.pathname === '/api/erase') return (await home.erase(c.device, c.secret)) ? Response.json({ ok: true }, { headers: { 'Set-Cookie': 'ss=; Path=/api; Max-Age=0; HttpOnly; Secure; SameSite=Strict' } }) : no(403, 'only an owner can')
   if (url.pathname === '/api/recovery') {
     const code = random(16)
     return (await home.makeRecovery(c.device, c.secret, code)) ? Response.json({ ws: c.ws, code }, { headers: { 'Cache-Control': 'no-store' } }) : no(403, 'only an owner can')

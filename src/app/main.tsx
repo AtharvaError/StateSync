@@ -2,6 +2,7 @@ import '../sync/chaos' // first, so that it stands between the app and the brows
 import { lazy, StrictMode, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { finishErase } from '../sync/identity'
 import { Gate } from './Gate'
 import { Broken } from './Broken'
 import { PublicPage } from './Publish'
@@ -88,6 +89,8 @@ function App() {
     </>
   )
 }
+
+void finishErase().catch(() => {})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

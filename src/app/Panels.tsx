@@ -348,7 +348,6 @@ function Erase() {
         erase(session.me).then(
           () => {
             session.close()
-            sessionStorage.clear()
             location.replace('/')
           },
           (x: unknown) => setNote(x instanceof TypeError ? 'This needs internet. Nothing was deleted.' : x instanceof Error ? x.message : 'Something went wrong.'),
@@ -356,7 +355,7 @@ function Erase() {
       }}
     >
       <h3 className="font-semibold text-signal">Delete this workspace</h3>
-      <p className="mt-1 text-sm">The dashboard, its history, its published page and the access of every device. This cannot be undone.</p>
+      <p className="mt-1 text-sm">The dashboard, its history, its published page, the access of every device, and what this browser remembers. Your other devices keep what they had already loaded. This cannot be undone.</p>
       <label className="mt-2 block text-sm">
         Type DELETE to confirm
         <input className="mt-1 block min-h-11 w-full border border-line bg-white px-3" value={word} autoComplete="off" onChange={(e) => setWord(e.target.value)} />

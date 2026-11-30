@@ -130,8 +130,27 @@ try {
     await d.page.getByRole('button', { name: 'Create a workspace' }).click()
     await d.page.getByRole('button', { name: 'Use sample data' }).click()
     await d.page.getByTestId('saved').filter({ hasText: 'All changes synced.' }).waitFor()
-    await d.page.getByRole('button', { name: 'Devices', exact: true }).click()
-    await d.page.getByRole('button', { name: 'Delete this workspace' }).click()
+    // Half a word and a half calculation, so that there is something that could be left behind.
+    await d.page.locator('[data-field="r:0-03/label"]').focus()
+    await d.page.keyboard.press('End')
+    await d.page.keyboard.type(' PRIVATE')
+    await d.page.getByRole('button', { name: 'Calculator', exact: true }).evaluate((e) => e.click())
+    await d.page.locator('[data-field=calc]').fill('1 + PRIVATE')
+    await d.page.waitForTimeout(1200)
+    const everything = () => d.page.evaluate(async () => {
+      const out = [JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage }), (await indexedDB.databases()).map((x) => x.name).join()]
+      for (const { name } of await indexedDB.databases()) {
+        const db = await new Promise((r) => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result) })
+        for (const s of db.objectStoreNames) out.push(name + ': ' + JSON.stringify(await new Promise((r) => { const g = db.transaction(s).objectStore(s).getAll(); g.onsuccess = () => r(g.result) })))
+        db.close()
+      }
+      return out.join(String.fromCharCode(10))
+    })
+    const first = await everything()
+    assert.ok(first.includes('PRIVATE') && /ss-moment-[0-9a-f]{32}/.test(first), 'nothing was stored, so this proves nothing')
+    // Opened by keyboard, so that the half word stays half.
+    await d.page.getByRole('button', { name: 'Devices', exact: true }).evaluate((e) => e.click())
+    await d.page.getByRole('button', { name: 'Delete this workspace' }).evaluate((e) => e.click())
     const go = d.page.getByRole('button', { name: 'Delete for ever' })
     for (const wrong of ['', 'delete', 'DELET']) {
       await d.page.getByLabel('Type DELETE to confirm').fill(wrong)
@@ -148,12 +167,45 @@ try {
     await d.ctx.setOffline(false)
     await go.click()
     await d.page.getByRole('button', { name: 'Create a workspace' }).waitFor()
+    await d.page.waitForTimeout(1000)
+    assert.deepEqual((await d.ctx.cookies()).map((c) => c.name), [], 'the login cookie is still there')
+    const rest = await everything()
+    assert.ok(!rest.includes('ss-erase'), 'the deletion is not finished')
+    assert.ok(!rest.includes('PRIVATE'), 'the half-typed text is still in the browser')
+    assert.ok(!/[0-9a-f]{32}/.test(rest), `something about the workspace is still in the browser: ${rest.slice(0, 300)}`)
     await d.page.reload()
     await d.page.getByRole('button', { name: 'Create a workspace' }).waitFor()
     assert.equal(await d.page.evaluate(async () => (await fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"v":2,"n":1,"rev":0,"ops":[]}' })).status), 401)
     await d.page.getByRole('button', { name: 'Create a workspace' }).click()
     await d.page.getByRole('button', { name: 'Use sample data' }).waitFor()
     await d.ctx.close()
+    // A second tab of the same workspace is open meanwhile and still holds the data.
+    {
+      const e = await open()
+      const go2 = async (p) => {
+        await p.goto(BASE)
+        await p.getByRole('navigation', { name: 'Steps' }).or(p.getByRole('button', { name: 'Create a workspace' })).waitFor()
+      }
+      await go2(e.page)
+      await e.page.getByRole('button', { name: 'Create a workspace' }).click()
+      await e.page.getByRole('button', { name: 'Use sample data' }).click()
+      await e.page.getByTestId('saved').filter({ hasText: 'All changes synced.' }).waitFor()
+      const second = await e.ctx.newPage()
+      await go2(second)
+      await e.page.bringToFront()
+      await e.page.getByRole('button', { name: 'Devices', exact: true }).click()
+      await e.page.getByRole('button', { name: 'Delete this workspace' }).click()
+      await e.page.getByLabel('Type DELETE to confirm').fill('DELETE')
+      await e.page.getByRole('button', { name: 'Delete for ever' }).click()
+      await e.page.getByRole('button', { name: 'Create a workspace' }).waitFor()
+      await second.close()
+      await e.page.reload()
+      await e.page.getByRole('button', { name: 'Create a workspace' }).waitFor()
+      await e.page.waitForTimeout(1000)
+      const names = await e.page.evaluate(async () => (await indexedDB.databases()).map((x) => x.name).join() + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))
+      assert.ok(!/[0-9a-f]{32}/.test(names) && !names.includes('ss-erase'), `left by a second tab: ${names}`)
+      await e.ctx.close()
+    }
     ok('deleting a workspace takes a typed word, says when it could not, and leaves nothing behind')
   }
   // Somebody presses Join, or Recover, before the page has heard whether the server knows this browser.

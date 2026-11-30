@@ -82,12 +82,28 @@ export const createWorkspace = () => enter('/api/workspace', {})
 /** Deletes the workspace everywhere the server has it, and then what this browser remembers of it. */
 export async function erase(me: Me): Promise<void> {
   await post('/api/erase')
+  localStorage.setItem(ERASE, me.ws)
   localStorage.removeItem(KEY)
   const db = await open()
   await db.clear('self')
   db.close()
-  // Not waited for: another tab may still hold it open. Without an identity nothing reads it any more.
-  indexedDB.deleteDatabase(`ss-${me.ws}`)
+}
+const ERASE = 'ss-erase'
+/**
+ * The rest of a deletion, when the app starts again: only then is no old page left that would save its last moment once more.
+ * Remembered until it has worked, because another tab may still hold something open.
+ */
+export async function finishErase(): Promise<void> {
+  const ws = localStorage.getItem(ERASE)
+  if (!ws) return
+  sessionStorage.removeItem(`ss-moment-${ws}`)
+  localStorage.removeItem(`ss-dismissed-${ws}`)
+  const gone = await Promise.all([`ss-${ws}`, `ss-moment-${ws}`].map((name) => new Promise<boolean>((done) => {
+    const q = indexedDB.deleteDatabase(name)
+    q.onsuccess = () => done(true)
+    q.onerror = q.onblocked = () => done(false)
+  })))
+  if (gone.every(Boolean)) localStorage.removeItem(ERASE)
 }
 export const recover = (ws: string, code: string) => enter('/api/recover', { ws, code })
 export const makeRecovery = async () => (await (await post('/api/recovery')).json()) as { ws: string; code: string }
