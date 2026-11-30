@@ -14,6 +14,12 @@ const open = async (o = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...o })
   const page = await ctx.newPage()
   page.setDefaultTimeout(20_000)
+  // On the live site, leave nothing behind: whatever workspace this browser made is deleted with it.
+  const close = ctx.close.bind(ctx)
+  ctx.close = async () => {
+    if (!BASE.includes('localhost')) await page.unrouteAll({ behavior: 'ignoreErrors' }).then(() => page.evaluate(() => fetch('/api/erase', { method: 'POST' }))).catch(() => {})
+    return close()
+  }
   return { ctx, page }
 }
 async function check(page, name) {

@@ -274,6 +274,8 @@ for (const [m, p] of [['GET', '/api/workspace'], ['PUT', '/api/sync'], ['DELETE'
 assert.equal((await fetch(`${BASE}/api/secrets`, { headers: { Cookie: A.cookie } })).status, 404)
 ok('unexpected methods and paths are refused')
 
+if (!BASE.includes('localhost')) for (const c of [A.cookie, X.cookie]) await post('/api/erase', {}, { cookie: c }) // leave nothing on the live site
+
 // Only locally: this would leave dozens of empty workspaces behind on the live site.
 if (BASE.includes('localhost')) {
   let limited = false
