@@ -598,6 +598,7 @@ try {
   assert.ok(lost <= starts * 2 + 2, `${lost} refused logins in ${starts} starts: renewal is looping`)
   assert.deepEqual(problems, [], 'script errors')
   ok('no script errors')
+  if (!BASE.includes('localhost')) await L.page.evaluate(() => fetch('/api/erase', { method: 'POST' })).catch(() => {}) // leave nothing on the live site
 } finally {
   await browser.close().catch(() => {})
   spawnSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${path.basename(profile)}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`])

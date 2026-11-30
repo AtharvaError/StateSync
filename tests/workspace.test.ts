@@ -42,9 +42,12 @@ const transaction = (d: DatabaseSync) => (f: () => void) => {
     throw e
   }
 }
+const wipe = (d: DatabaseSync) => async () => {
+  for (const t of d.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()) d.exec(`DROP TABLE ${String(t.name)}`)
+}
 const openPage = (id: string) => {
   pages[id] ??= new DatabaseSync(':memory:')
-  return new Page({ storage: { sql: sqlOf(pages[id]!, () => ''), transactionSync: transaction(pages[id]!) } } as never, {} as never)
+  return new Page({ storage: { sql: sqlOf(pages[id]!, () => ''), transactionSync: transaction(pages[id]!), deleteAll: wipe(pages[id]!) } } as never, {} as never)
 }
 const env = {
   PAGE: {
@@ -63,6 +66,10 @@ const env = {
         if (removeAnswer) await removeAnswer // done, but the answer is still on its way
       },
       read: async () => openPage(id).read(),
+      erase: async () => {
+        if (pageTrouble === 'down') throw new Error('page store is down')
+        await openPage(id).erase()
+      },
     }),
   },
 }
@@ -81,7 +88,7 @@ const T = 't'.repeat(32)
 const secret = (d: string) => `secret-of-${d}`
 
 function start_() {
-  const ctx = { storage: { sql: sqlOf(db, () => breakOn), transactionSync: transaction(db) }, setWebSocketAutoResponse() {}, getWebSockets: () => sockets }
+  const ctx = { storage: { sql: sqlOf(db, () => breakOn), transactionSync: transaction(db), deleteAll: wipe(db) }, setWebSocketAutoResponse() {}, getWebSockets: () => sockets }
   return new Workspace(ctx as never, env as never)
 }
 let w: ReturnType<typeof start_>
@@ -980,7 +987,80 @@ describe('recovery', () => {
     expect(JSON.stringify(db.prepare('SELECT * FROM recovery').all())).not.toContain(code)
   })
 })
+describe('deleting', () => {
+  const publish = async () => {
+    let s = 0
+    const put = (entity: string, field: string, value: unknown) => ({ ...op(A, ++s), entity, field, value, base: null })
+    await say(A, [put('app', 'name', 'N'), put('app', 'col-a', 'R'), put('r:1', 'alive', true), put('r:1', 'label', 'J'), put('r:1', 'a', 1), put('w:1', 'alive', true), put('w:1', 'title', 'T'), put('w:1', 'formula', 'sum(R)')])
+    const id = '9'.repeat(32)
+    let r = await w.publish(A, secret(A), { do: 'start', id, rev: 8 })
+    for (const step of [1, 2, 3, 4]) r = await w.publish(A, secret(A), { do: 'step', id, step })
+    return (r as { page: { id: string } }).page.id
+  }
+  it('takes everything away: log, devices, page, keys, for good', async () => {
+    await join(B)
+    await say(A, [{ ...letIn(B, 1), id: 'in' }])
+    const got = listen(B)
+    void got
+    const closed = vi.spyOn(sockets[0]!, 'close')
+    expect(await w.erase(A, secret(A))).toBe(true)
+    expect(closed).toHaveBeenCalled()
+    expect([await w.me('ws', A, secret(A)), await w.me('ws', B, secret(B)), await w.sync(A, secret(A), '{}'), await w.join(T, B, 'x')]).toEqual([null, null, null, false])
+    expect(db.prepare('SELECT count(*) AS n FROM sqlite_master').get()).toEqual({ n: 0 })
+    w = start_()
+    expect(await w.me('ws', A, secret(A))).toBeNull()
+  })
+  it('takes the published page down, and nothing can put it up again', async () => {
+    const page = await publish()
+    expect(openPage(page).read()).not.toBeNull()
+    expect(await w.erase(A, secret(A))).toBe(true)
+    expect(openPage(page).read()).toBeNull()
+    expect(await w.publish(A, secret(A), { do: 'start', id: '8'.repeat(32), rev: 8 })).toBeNull()
+  })
+  it('only an owner, with the right secret', async () => {
+    await join(B)
+    await say(A, [letIn(B, 1)])
+    expect([await w.erase(B, secret(B)), await w.erase(A, 'wrong'), await w.erase('nobody', 'x')]).toEqual([false, false, false])
+    expect((await say(A, [])).head).toBe(1)
+  })
+  it('if the page cannot be removed, nothing is deleted, and trying again works', async () => {
+    const page = await publish()
+    pageTrouble = 'down'
+    await expect(w.erase(A, secret(A))).rejects.toThrow('page store is down')
+    expect((await say(A, [])).head).toBe(8)
+    pageTrouble = ''
+    expect(await w.erase(A, secret(A))).toBe(true)
+    expect(openPage(page).read()).toBeNull()
+  })
+  it('while publishing: the page does not come back afterwards', async () => {
+    await publish()
+    const id = '7'.repeat(32)
+    await w.publish(A, secret(A), { do: 'start', id, rev: 8 })
+    for (const step of [1, 2]) await w.publish(A, secret(A), { do: 'step', id, step })
+    let open = () => {}
+    slowGate = new Promise((r) => (open = r))
+    const storing = w.publish(A, secret(A), { do: 'step', id, step: 3 })
+    const deleting = w.erase(A, secret(A))
+    const late = w.publish(A, secret(A), { do: 'step', id, step: 4 })
+    await Promise.resolve()
+    open()
+    slowGate = null
+    await storing
+    expect(await deleting).toBe(true)
+    expect(await late).toBeNull()
+    expect(Object.keys(pages).map((p) => openPage(p).read())).toEqual([null])
+  })
+})
 describe('budgets', () => {
+  it('only so many new workspaces a day, all together; tomorrow again', () => {
+    let n = 0
+    for (let k = 0; k < 2100; k++) if (w.admit()) n++
+    expect(n).toBe(2000)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.advanceTimersByTime(86_400_000)
+    expect(w.admit()).toBe(true)
+    vi.useRealTimers()
+  })
   it('a flooded workspace stops writing for the day, keeps answering, and goes on tomorrow', async () => {
     ;(w as unknown as { writes: { day: number; n: number } }).writes = { day: Math.floor(Date.now() / 86_400_000), n: 20_000 }
     expect(await say(A, [op(A, 1)])).toMatchObject({ refused: 'full', head: 0 })

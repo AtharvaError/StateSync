@@ -504,6 +504,7 @@ try {
 
   assert.deepEqual(problems, [], 'script errors')
   ok('no script errors')
+  if (!BASE.includes('localhost')) await L.page.evaluate(() => fetch('/api/erase', { method: 'POST' })).catch(() => {}) // leave nothing on the live site
 } catch (e) {
   console.log(e)
   for (const p of pages) if (!p.isClosed()) console.log('---', (await Promise.race([p.locator('body').innerText().catch(String), sleep(2000)]) ?? 'no answer').replace(/\s+/g, ' ').slice(0, 600))

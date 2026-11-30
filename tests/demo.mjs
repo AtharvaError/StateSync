@@ -304,6 +304,7 @@ try {
     console.log(`ok   rehearsal ${k} of ${ROUNDS}, ${Math.round((Date.now() - t) / 1000)} s`)
   }
   console.log(`ok   the demo passed ${passed} times in a row`)
+  if (!BASE.includes('localhost')) await L.page.evaluate(() => fetch('/api/erase', { method: 'POST' })).catch(() => {}) // leave nothing on the live site
 } catch (e) {
   console.log(`FAILED in rehearsal ${passed + 1}, at "${step}"`)
   console.log(e)

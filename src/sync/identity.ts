@@ -79,6 +79,16 @@ async function enter(path: string, body: object): Promise<Me> {
   return keep(me, keys)
 }
 export const createWorkspace = () => enter('/api/workspace', {})
+/** Deletes the workspace everywhere the server has it, and then what this browser remembers of it. */
+export async function erase(me: Me): Promise<void> {
+  await post('/api/erase')
+  localStorage.removeItem(KEY)
+  const db = await open()
+  await db.clear('self')
+  db.close()
+  // Not waited for: another tab may still hold it open. Without an identity nothing reads it any more.
+  indexedDB.deleteDatabase(`ss-${me.ws}`)
+}
 export const recover = (ws: string, code: string) => enter('/api/recover', { ws, code })
 export const makeRecovery = async () => (await (await post('/api/recovery')).json()) as { ws: string; code: string }
 /** The number this device shows while it waits to be let in. */

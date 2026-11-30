@@ -36,6 +36,11 @@ export class Page extends DurableObject<Env> {
     return p ? { version: p.version, at: p.at, dashboard: JSON.parse(p.snapshot) as PublicPage['dashboard'] } : null
   }
 
+  /** Forgets everything, for a workspace that is deleted. */
+  async erase(): Promise<void> {
+    await this.ctx.storage.deleteAll()
+  }
+
   /** Takes the page down. What was already published stays counted, so a late repeat cannot bring it back. */
   remove(): void {
     if (this.exists()) this.sql.exec('DELETE FROM page')

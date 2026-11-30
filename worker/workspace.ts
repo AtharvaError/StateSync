@@ -11,6 +11,7 @@ import type { Env } from './index.ts'
 const MAX_DEVICES = 20
 const MAX_SOCKETS = 8 // per device
 const MAX_PUBLISHES = 5_000
+const MAX_NEW_PER_DAY = 2_000 // workspaces, by everybody together
 const MAX_WRITES_PER_DAY = 20_000 // keeps one workspace from using up everybody's free quota
 const MAX_OPS_PER_WORKSPACE = 50_000
 const BURST = 60
@@ -82,6 +83,31 @@ export class Workspace extends DurableObject<Env> {
   }
 
   // --- identity -------------------------------------------------------------
+
+  /** Asked of one object that has no data of its own: may another workspace be made today? Existing ones are never affected. */
+  admit(): boolean {
+    const day = Math.floor(Date.now() / 86_400_000)
+    if (this.writes.day !== day) this.writes = { day, n: 0 }
+    return ++this.writes.n <= MAX_NEW_PER_DAY
+  }
+
+  /** Deletes everything, the published page first. Cannot be undone, and only an owner can. */
+  async erase(device: string, secret: string): Promise<boolean> {
+    if (!(await this.knows(device, secret)) || this.state!.roles.get(device) !== 'owner' || this.tooFast(device)) return false
+    // In line with publishing, or a publish half way through could put the page up again afterwards.
+    const turn = this.line.then(async () => {
+      if (!this.state) return
+      const page = this.sql.exec<{ id: string }>('SELECT id FROM page').toArray()[0]?.id
+      if (page) await this.page(page).erase()
+      await this.ctx.storage.deleteAll()
+      this.state = null
+      this.log = []
+      for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'deleted')
+    })
+    this.line = turn.catch(() => {})
+    await turn
+    return true
+  }
 
   async create(device: string, secret: string, key = '', name = ''): Promise<void> {
     if (this.state) throw new Error('already exists')
@@ -226,7 +252,7 @@ export class Workspace extends DurableObject<Env> {
     if (this.tooFast(device)) return 'slow'
     // Strictly one after another. Talking to the page takes time, and a removal slipping in between would leave
     // the ledger and the page saying different things.
-    const turn = this.line.then(() => this.command(device, c))
+    const turn = this.line.then(() => (this.state ? this.command(device, c) : null))
     this.line = turn.catch(() => {})
     return turn
   }

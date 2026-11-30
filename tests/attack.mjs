@@ -30,7 +30,7 @@ for (const f of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/api']) assert.o
 assert.ok(!JSON.stringify({ ...A, cookie: '' }).includes(A.cookie.split('.')[2]), 'the secret is in the response body')
 ok('cookie is locked down and the secret never reaches scripts')
 
-for (const p of ['/api/workspace', '/api/join', '/api/invite', '/api/sync', '/api/publish', '/api/name', '/api/key', '/api/deliver', '/api/recovery', '/api/recover'])
+for (const p of ['/api/workspace', '/api/join', '/api/invite', '/api/sync', '/api/publish', '/api/name', '/api/key', '/api/deliver', '/api/recovery', '/api/recover', '/api/erase'])
   for (const origin of ['https://evil.example', 'null', null]) assert.equal((await post(p, {}, { cookie: A.cookie, origin })).status, 403, `${p} from ${origin}`)
 assert.equal(await socket('/api/live', { Cookie: A.cookie, Origin: 'https://evil.example' }), null)
 ok('every write and every socket from another site is refused')
@@ -157,6 +157,12 @@ ok('revoking cuts the live connection at once and stops all reading')
   assert.equal((await post('/api/sync', ask(), { cookie: X.cookie })).status, 200)
   ok('recovery: strangers, guesses, other workspaces and five at once: exactly one gets in, the old login ends')
 }
+
+// Deleting a workspace.
+for (const c of [undefined, 'ss=x', `ss=${A.ws}.${A.device}.${'0'.repeat(32)}`, B.cookie]) assert.ok([401, 403].includes((await post('/api/erase', {}, { cookie: c })).status))
+assert.equal((await fetch(`${BASE}/api/erase`, { headers: { Cookie: A.cookie } })).status, 405)
+assert.equal((await post('/api/sync', ask(), { cookie: A.cookie })).status, 200)
+ok('nobody but an owner can delete a workspace')
 
 // Light Beam. A has a key (kp); nobody else may speak for it.
 {

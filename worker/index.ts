@@ -54,6 +54,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     case 'POST /api/workspace': {
       if (!(await env.NEWCOMERS.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })).success) return no(429, 'too many, wait a minute')
       const body = (await readJson(request)) as { key?: unknown; name?: unknown } | null
+      if (!(await at('preflight').admit())) return no(503, 'too many new workspaces today')
       const [ws, device, secret] = [random(16), random(16), random(16)]
       await at(ws).create(device, secret, isKey(body?.key) ? body.key : '', nameOf(body?.name))
       return signIn({ ws, device, owner: device, lastSeq: 0 }, ws, device, secret)
@@ -102,8 +103,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   const c = caller(request)
-  const known = ['GET /api/me', 'POST /api/invite', 'POST /api/sync', 'POST /api/key', 'POST /api/publish', 'POST /api/name', 'POST /api/deliver', 'POST /api/recovery', 'GET /api/live'].includes(`${request.method} ${url.pathname}`)
-  if (!known) return no(['/api/health', '/api/ws', '/api/me', '/api/live', '/api/workspace', '/api/join', '/api/invite', '/api/sync', '/api/key', '/api/publish', '/api/name', '/api/deliver', '/api/recovery', '/api/recover', '/api/challenge', '/api/renew'].includes(url.pathname) ? 405 : 404, 'not found')
+  const known = ['GET /api/me', 'POST /api/invite', 'POST /api/sync', 'POST /api/key', 'POST /api/publish', 'POST /api/name', 'POST /api/deliver', 'POST /api/recovery', 'POST /api/erase', 'GET /api/live'].includes(`${request.method} ${url.pathname}`)
+  if (!known) return no(['/api/health', '/api/ws', '/api/me', '/api/live', '/api/workspace', '/api/join', '/api/invite', '/api/sync', '/api/key', '/api/publish', '/api/name', '/api/deliver', '/api/recovery', '/api/erase', '/api/recover', '/api/challenge', '/api/renew'].includes(url.pathname) ? 405 : 404, 'not found')
   // A first visit is not an error.
   if (!c && url.pathname === '/api/me') return Response.json(null, { headers: { 'Cache-Control': 'no-store' } })
   if (!c) return no(401, 'signed out')
@@ -118,6 +119,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const own = ((await readJson(request)) as { own?: unknown } | null)?.own === true
     return (await home.invite(c.device, c.secret, token, own)) ? Response.json({ ws: c.ws, token }, { headers: { 'Cache-Control': 'no-store' } }) : no(403, 'only an owner can invite')
   }
+  if (url.pathname === '/api/erase') return (await home.erase(c.device, c.secret)) ? Response.json({ ok: true }) : no(403, 'only an owner can')
   if (url.pathname === '/api/recovery') {
     const code = random(16)
     return (await home.makeRecovery(c.device, c.secret, code)) ? Response.json({ ws: c.ws, code }, { headers: { 'Cache-Control': 'no-store' } }) : no(403, 'only an owner can')

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { evaluate, FUNCTIONS, quote } from '../engine/formula'
 import { validValue, type Role, type Value } from '../engine/op'
 import type { Conflict } from '../engine/state'
-import { invite, makeRecovery } from '../sync/identity'
+import { erase, invite, makeRecovery } from '../sync/identity'
 import { INVITE_MS } from '../sync/protocol'
 import { fit } from './Canvas'
 import { exact } from './Chart'
@@ -301,6 +301,7 @@ function Devices({ resume }: { resume: Resume }) {
         </div>
       )}
       {session.status.access === 'owner' && <Recovery />}
+      {session.status.access === 'owner' && <Erase />}
       <div>
         <h3 className="text-sm font-semibold">Fingerprint</h3>
         <p className="text-xl font-semibold" data-testid="print">{print}</p>
@@ -328,6 +329,44 @@ function Recovery() {
       )}
       <p role="status" className="mt-1 text-sm text-dim">{note || 'Opens this workspace from any browser, once. Keep it like a key. A new code replaces the old one.'}</p>
     </div>
+  )
+}
+
+/** Nothing brings it back, so it takes a deliberate word and not just a click. */
+function Erase() {
+  const session = useSession()
+  const [asking, setAsking] = useState(false)
+  const [word, setWord] = useState('')
+  const [note, setNote] = useState('')
+  if (!asking) return <button className="btn self-start border-signal text-signal" onClick={() => setAsking(true)}>Delete this workspace</button>
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (word !== 'DELETE') return
+        setNote('Deleting.')
+        erase(session.me).then(
+          () => {
+            session.close()
+            sessionStorage.clear()
+            location.replace('/')
+          },
+          (x: unknown) => setNote(x instanceof TypeError ? 'This needs internet. Nothing was deleted.' : x instanceof Error ? x.message : 'Something went wrong.'),
+        )
+      }}
+    >
+      <h3 className="font-semibold text-signal">Delete this workspace</h3>
+      <p className="mt-1 text-sm">The dashboard, its history, its published page and the access of every device. This cannot be undone.</p>
+      <label className="mt-2 block text-sm">
+        Type DELETE to confirm
+        <input className="mt-1 block min-h-11 w-full border border-line bg-white px-3" value={word} autoComplete="off" onChange={(e) => setWord(e.target.value)} />
+      </label>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button className="btn border-signal text-signal" disabled={word !== 'DELETE'}>Delete for ever</button>
+        <button type="button" className="btn" onClick={() => setAsking(false)}>Keep it</button>
+      </div>
+      <p role="status" className="mt-1 text-sm">{note}</p>
+    </form>
   )
 }
 

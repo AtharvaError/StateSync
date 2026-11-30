@@ -681,6 +681,7 @@ try {
 
   assert.deepEqual(problems, [], 'script errors')
   ok('no script errors')
+  if (!BASE.includes('localhost')) await L.page.evaluate(() => fetch('/api/erase', { method: 'POST' })).catch(() => {}) // leave nothing on the live site
   console.log(`     ${version} versions published in all`)
 } catch (e) {
   // What every screen showed when it went wrong.

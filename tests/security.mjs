@@ -368,6 +368,8 @@ try {
   assert.equal(await C.page.getByTestId('chaos').count(), 0)
   assert.deepEqual(problems.filter((p) => !/Failed to fetch/.test(p)), [], 'script errors')
   ok('leaving chaos mode, and no script errors')
+  if (!BASE.includes('localhost')) await C.page.evaluate(() => fetch('/api/erase', { method: 'POST' })).catch(() => {}) // leave nothing on the live site
+  if (!BASE.includes('localhost')) await N.page.evaluate(() => fetch('/api/erase', { method: 'POST' })).catch(() => {}) // leave nothing on the live site
 } catch (e) {
   console.log(e)
   for (const p of pages) if (!p.isClosed()) console.log('---', (await Promise.race([p.locator('body').innerText().catch(String), sleep(2000)]) ?? 'no answer').replace(/\s+/g, ' ').slice(0, 450))

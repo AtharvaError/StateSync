@@ -82,6 +82,7 @@ try {
     await stay(B)
   }
   console.log('ok   coming back to exactly the same place still counts as being there last')
+  if (!BASE.includes('localhost')) await A.evaluate(() => fetch('/api/erase', { method: 'POST' })).catch(() => {}) // leave nothing on the live site
 } catch (e) {
   console.log(e)
   process.exitCode = 1

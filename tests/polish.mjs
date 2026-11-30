@@ -118,6 +118,38 @@ try {
     await d.ctx.close()
     ok('a server that is down is said, and the button can be pressed again')
   }
+  {
+    const d = await open()
+    await d.page.goto(BASE)
+    await d.page.getByRole('button', { name: 'Create a workspace' }).click()
+    await d.page.getByRole('button', { name: 'Use sample data' }).click()
+    await d.page.getByTestId('saved').filter({ hasText: 'All changes synced.' }).waitFor()
+    await d.page.getByRole('button', { name: 'Devices', exact: true }).click()
+    await d.page.getByRole('button', { name: 'Delete this workspace' }).click()
+    const go = d.page.getByRole('button', { name: 'Delete for ever' })
+    for (const wrong of ['', 'delete', 'DELET']) {
+      await d.page.getByLabel('Type DELETE to confirm').fill(wrong)
+      assert.ok(await go.isDisabled(), `“${wrong}” was enough`)
+    }
+    await check(d.page, 'delete')
+    await d.page.getByRole('button', { name: 'Keep it' }).click()
+    assert.equal(await d.page.getByRole('button', { name: 'Delete this workspace' }).count(), 1)
+    await d.page.getByRole('button', { name: 'Delete this workspace' }).click()
+    await d.page.getByLabel('Type DELETE to confirm').fill('DELETE')
+    await d.ctx.setOffline(true)
+    await go.click()
+    await d.page.getByText('Nothing was deleted').waitFor()
+    await d.ctx.setOffline(false)
+    await go.click()
+    await d.page.getByRole('button', { name: 'Create a workspace' }).waitFor()
+    await d.page.reload()
+    await d.page.getByRole('button', { name: 'Create a workspace' }).waitFor()
+    assert.equal(await d.page.evaluate(async () => (await fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"v":2,"n":1,"rev":0,"ops":[]}' })).status), 401)
+    await d.page.getByRole('button', { name: 'Create a workspace' }).click()
+    await d.page.getByRole('button', { name: 'Use sample data' }).waitFor()
+    await d.ctx.close()
+    ok('deleting a workspace takes a typed word, says when it could not, and leaves nothing behind')
+  }
   await ctx.close()
 } catch (e) {
   console.log(e)
