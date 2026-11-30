@@ -150,6 +150,30 @@ try {
     await d.ctx.close()
     ok('deleting a workspace takes a typed word, says when it could not, and leaves nothing behind')
   }
+  // Somebody presses Join, or Recover, before the page has heard whether the server knows this browser.
+  for (const way of ['join', 'recover']) {
+    const o = await open()
+    await o.page.goto(BASE)
+    await o.page.getByRole('button', { name: 'Create a workspace' }).click()
+    await o.page.getByRole('button', { name: 'Use sample data' }).click()
+    await o.page.getByTestId('saved').filter({ hasText: 'All changes synced.' }).waitFor()
+    await o.page.getByRole('button', { name: 'Devices', exact: true }).click()
+    await o.page.getByRole('button', { name: way === 'join' ? 'Add my device' : 'Make a recovery code' }).click()
+    const link = way === 'join' ? await o.page.getByTestId('invite').getAttribute('data-link') : await o.page.getByTestId('recovery').innerText()
+    const d = await open()
+    await d.page.route('**/api/me', async (r) => { const answer = await r.fetch(); await new Promise((x) => setTimeout(x, 2500)); await r.fulfill({ response: answer }).catch(() => {}) })
+    await d.page.goto(link)
+    await d.page.getByRole('button', { name: way === 'join' ? 'Join' : 'Recover', exact: true }).click()
+    const there = way === 'join' ? d.page.getByTestId('code').filter({ hasText: /[0-9]/ }) : d.page.getByRole('navigation', { name: 'Steps' })
+    await there.waitFor()
+    await d.page.waitForTimeout(3500)
+    assert.equal(await there.count(), 1, `${way}: a late answer threw the device out again`)
+    await d.page.reload()
+    await there.waitFor()
+    await o.ctx.close()
+    await d.ctx.close()
+  }
+  ok('joining and recovering survive a slow answer to the first question')
   await ctx.close()
 } catch (e) {
   console.log(e)

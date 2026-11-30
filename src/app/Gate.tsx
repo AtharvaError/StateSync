@@ -1,5 +1,5 @@
 // Before the studio: create a workspace, join one with an invite, or open the one this device belongs to.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createWorkspace, join, recover, whoAmI } from '../sync/identity'
 import type { Me } from '../sync/protocol'
 import { Session } from '../sync/session'
@@ -16,11 +16,13 @@ export function Gate({ children }: { children: ReactNode }) {
   const [lost, setLost] = useState(recovery)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Who this browser is, according to what it remembers or the server. Joining waits for it: a late answer must not undo it.
+  const asked = useRef<Promise<unknown>>(undefined)
   // Something is in the address, but it is neither an invite nor a recovery code: usually a link that was cut off.
   const [cutOff] = useState(() => location.hash.length > 8 && !ticket && !lost)
 
   useEffect(() => {
-    if (me === 'loading') whoAmI().then(setMe, () => setMe(null))
+    if (me === 'loading') asked.current = whoAmI().catch(() => null).then((found) => setMe((m) => (m === 'loading' ? found : m)))
   }, [me])
   // The same tab may be given a fresh invite while it is already open.
   useEffect(() => {
@@ -40,6 +42,7 @@ export function Gate({ children }: { children: ReactNode }) {
     setError('')
     setBusy(true)
     try {
+      await asked.current
       const next = await work()
       resetUi()
       setMe(next)

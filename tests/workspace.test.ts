@@ -1040,7 +1040,10 @@ describe('deleting', () => {
     let open = () => {}
     slowGate = new Promise((r) => (open = r))
     const storing = w.publish(A, secret(A), { do: 'step', id, step: 3 })
+    // Only once the page is really being written, or this would prove nothing.
+    await vi.waitFor(() => expect(db.prepare('SELECT committed FROM actions WHERE id = ?').get(id)).toEqual({ committed: 1 }))
     const deleting = w.erase(A, secret(A))
+    await new Promise((r) => setTimeout(r, 30))
     const late = w.publish(A, secret(A), { do: 'step', id, step: 4 })
     await Promise.resolve()
     open()

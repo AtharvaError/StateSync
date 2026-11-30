@@ -1,5 +1,5 @@
 // Test screen for syncing: proves that devices stay identical, without the studio on top.
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createWorkspace, invite, join, whoAmI } from '../sync/identity'
 import { INVITE_MS, type Me } from '../sync/protocol'
 import { Session } from '../sync/session'
@@ -12,16 +12,19 @@ const message = (e: unknown) => (e instanceof Error ? e.message : 'Something wen
 
 export function Sync() {
   const [me, setMe] = useState<Me | null | 'loading'>('loading')
+  // Who this browser is, according to what it remembers or the server. Joining waits for it: a late answer must not undo it.
+  const asked = useRef<Promise<unknown>>(undefined)
   const [error, setError] = useState('')
   const [ticket, setTicket] = useState(() => /^#([0-9a-f]{32})\.([0-9a-f]{32})$/.exec(location.hash))
 
   useEffect(() => {
-    if (me === 'loading') whoAmI().then(setMe, () => setMe(null))
+    if (me === 'loading') asked.current = whoAmI().catch(() => null).then((found) => setMe((m) => (m === 'loading' ? found : m)))
   }, [me])
 
   async function run(work: () => Promise<Me>) {
     setError('')
     try {
+      await asked.current
       setMe(await work())
     } catch (e) {
       setError(message(e))
