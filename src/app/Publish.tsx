@@ -13,7 +13,7 @@ const LABEL: Record<(typeof STEPS)[number], [string, string]> = {
   announce: ['Tell everyone', 'Telling everyone'],
 }
 
-const say = (e: unknown) => toast(e instanceof Refused ? e.message : 'That needs a connection. Nothing was changed.')
+const say = (e: unknown) => toast(e instanceof Refused ? e.message : 'No answer from the server. If it did hear, the screen will show it as soon as there is a connection.')
 
 /** Looks again when a running publish becomes an interrupted one, which happens by time passing alone. */
 function useClock(on: boolean) {

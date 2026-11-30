@@ -324,6 +324,27 @@ try {
     ok(`${dropped} answers and requests lost on the way: one version`)
   }
 
+  // ============ a request that is never answered at all ============
+  for (const which of [0, 2, 3]) {
+    await L.page.getByTestId('published').waitFor()
+    await rename(L.page, `Swallowed ${which}`)
+    let swallowed = 0
+    await L.page.route('**/api/publish', async (route) => {
+      const c = JSON.parse(route.request().postData())
+      if ((c.do === 'start' ? 0 : c.step) === which && !swallowed++) return // neither sent nor refused: silence
+      return route.continue()
+    })
+    const t = Date.now()
+    await L.page.getByRole('button', { name: 'Publish again' }).click()
+    await until(`step ${which} swallowed`, async () => (await world()).version === version + 1, 14_000)
+    version++
+    assert.equal(swallowed >= 1, true)
+    assert.equal(await L.page.getByText('No answer from the server').count(), 0, 'it gave up and then published')
+    console.log(`     request ${which} swallowed: published after ${((Date.now() - t) / 1000).toFixed(1)} s`)
+    await L.page.unroute('**/api/publish')
+  }
+  ok('a request that is never answered costs seconds, not the publish')
+
   // ============ two devices at the same instant, and a double press ============
   for (let i = 0; i < (QUICK ? 2 : 4); i++) {
     await rename(L.page, `Together ${i}`)

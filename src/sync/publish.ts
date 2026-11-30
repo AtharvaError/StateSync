@@ -11,10 +11,14 @@ export const STALLED_MS = 6_000
 const driving = new WeakMap<Session, string>() // session -> id of the publish this tab is carrying
 export const isDriving = (s: Session, id: string) => driving.get(s) === id
 
+// Asking again is free: every command can be repeated without harm. So a request that gets lost costs seconds, not the publish.
+const ANSWER_MS = 5_000
+const TRIES = 4
+
 export class Refused extends Error {}
 
 async function command(session: Session, c: PublishCommand): Promise<Publishing> {
-  const res = await fetch('/api/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c), signal: AbortSignal.timeout(15_000) })
+  const res = await fetch('/api/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c), signal: AbortSignal.timeout(ANSWER_MS) })
   if (res.status === 403) throw new Refused('This device may not publish.')
   if (res.status === 401) throw new Refused('This device is signed out.')
   if (!res.ok) throw new Error(`The server answered ${res.status}.`)
@@ -29,7 +33,15 @@ const current = (s: Session, id: string): Action | null => (s.publishing?.action
 /** Publishes exactly what this screen shows. If a publish is already running, joins that one instead. */
 export async function startPublish(session: Session): Promise<void> {
   const id = crypto.randomUUID().replaceAll('-', '')
-  const p = await command(session, { do: 'start', id, rev: session.replica!.state.rev })
+  const rev = session.replica!.state.rev // what was reviewed, however often it has to be asked
+  let p: Publishing | null = null
+  for (let k = 1; !p; k++)
+    try {
+      p = await command(session, { do: 'start', id, rev })
+    } catch (e) {
+      if (e instanceof Refused || k === TRIES) throw e
+      await wait(500 * k)
+    }
   if (p.action?.status === 'running') void drive(session, p.action.id)
 }
 
@@ -42,7 +54,7 @@ export async function drive(session: Session, id: string): Promise<void> {
     for (let failures = 0; driving.get(session) === id; ) {
       const a = current(session, id)
       if (!a || a.status !== 'running') return
-      await wait(failures ? Math.min(8_000, 500 * 2 ** failures) : PACE_MS)
+      await wait(failures ? Math.min(2_000, 500 * failures) : PACE_MS)
       const now = current(session, id)
       if (driving.get(session) !== id || now?.status !== 'running') return
       try {
