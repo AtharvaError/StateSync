@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: #f4f5f3;
+  --color-ink: #1d2321;
+  --color-dim: #5a635f;
+  --color-line: #cfd4d0;
+  --color-signal: #b8460a; /* reserved for sync state; AA on paper */
+  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-ink font-sans tabular-nums antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center border border-ink px-4 font-medium;
+  }
+  .chip {
+    @apply min-h-11 border border-line bg-white px-3 text-sm;
+  }
+  .choice {
+    @apply min-h-11 w-full border border-ink bg-white px-3 py-2 text-left;
+  }
+  .btn-solid {
+    @apply bg-ink text-paper;
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed border-line bg-transparent text-dim;
+  }
+}
+
+/* Windows high contrast: the system replaces every color, so whatever color alone was saying must be said otherwise. */
+@media (forced-colors: active) {
+  nav button:not([aria-current]) {
+    border-color: Canvas !important;
+  }
+  .btn-solid,
+  [aria-pressed='true'],
+  label:has(input:checked) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  .btn:disabled {
+    forced-color-adjust: none;
+    background: Canvas !important;
+    color: GrayText !important;
+  }
+  [data-swatch] {
+    forced-color-adjust: none;
+  }
+  svg text {
+    fill: CanvasText !important;
+  }
+}

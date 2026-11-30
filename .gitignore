@@ -1,0 +1,10 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+.env*
+test-results
+.mutant
+.claude
+*.beam
+*.bundle

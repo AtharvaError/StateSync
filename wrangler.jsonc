@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "statesync-web",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "WORKSPACE", "class_name": "Workspace" }, { "name": "PAGE", "class_name": "Page" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace"] }, { "tag": "v2", "new_sqlite_classes": ["Page"] }],
+  // New workspaces and joins per address. A whole venue may share one address, so this is generous.
+  "ratelimits": [{ "name": "NEWCOMERS", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }, { "name": "READERS", "namespace_id": "1002", "simple": { "limit": 300, "period": 60 } }, { "name": "EVERYONE", "namespace_id": "1003", "simple": { "limit": 1500, "period": 60 } }],
+  // No automatic request logs: they could record headers, and those carry device secrets.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}

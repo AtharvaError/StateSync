@@ -1,0 +1,39 @@
+{
+  "name": "statesync-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p . && tsc -p worker && vite build",
+    "dev": "vite build && wrangler dev --port 8787",
+    "test": "vitest run",
+    "deploy": "npm run test && npm run build && wrangler deploy",
+    "test:engine": "vitest run && node tests/sim.ts 10000 && node tests/mutate.mjs && node tests/crash.mjs",
+    "test:sync": "npm run build && node tests/sync.mjs && node tests/with-server.mjs tests/attack.mjs",
+    "test:studio": "npm run build && node tests/with-server.mjs tests/studio.mjs",
+    "test:resume": "npm run build && node tests/with-server.mjs tests/resume.mjs"
+  },
+  "dependencies": {
+    "idb": "8.0.4",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zxing-wasm": "3.1.8"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261129.1",
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "axe-core": "4.14.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.1.2",
+    "wrangler": "4.169.1"
+  }
+}

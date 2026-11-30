@@ -1,0 +1,149 @@
+// Which workspace this browser belongs to, and how it proves it.
+// Normally by a cookie that scripts cannot read. But browsers write cookies to disk late (Chrome: up to 30 s), so a crash can
+// lose one. A signing key in IndexedDB, written at once and impossible to copy out, then earns a new cookie.
+import { openDB, type DBSchema } from 'idb'
+import { deviceName } from './device.ts'
+import { fromB64, type BeamKeys, type Keyring } from './parcel.ts'
+import { pairCode, type Me } from './protocol.ts'
+
+interface Schema extends DBSchema {
+  self: { key: 'me' | 'keys' | 'beam'; value: Me | CryptoKeyPair | Keyring }
+}
+const KEY = 'ss-me' // where older versions kept it
+const ALG = { name: 'ECDSA', namedCurve: 'P-256' } as const
+const SIGN = { name: 'ECDSA', hash: 'SHA-256' } as const
+
+const open = () => openDB<Schema>('ss-identity', 1, { upgrade: (d) => void d.createObjectStore('self') })
+const b64 = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+const isMe = (m: unknown): m is Me => typeof m === 'object' && m !== null && typeof (m as Me).ws === 'string' && typeof (m as Me).device === 'string'
+
+function fromOlderVersion(): Me | null {
+  try {
+    const me: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    return isMe(me) ? me : null
+  } catch {
+    return null
+  }
+}
+
+async function load(): Promise<{ me: Me | null; keys: CryptoKeyPair | null }> {
+  try {
+    const db = await open()
+    const [me, keys] = [await db.get('self', 'me'), await db.get('self', 'keys')]
+    db.close()
+    return { me: isMe(me) ? me : null, keys: (keys as CryptoKeyPair | undefined) ?? null }
+  } catch {
+    return { me: null, keys: null }
+  }
+}
+
+/** Who this device is, with its key or without one. In one step, on disk before it returns. */
+async function keep(me: Me, keys: CryptoKeyPair | null): Promise<Me> {
+  const db = await open()
+  const tx = db.transaction('self', 'readwrite', { durability: 'strict' })
+  await tx.store.put(me, 'me')
+  if (keys) await tx.store.put(keys, 'keys')
+  else await tx.store.delete('keys') // never keep another device's key
+  await tx.done
+  db.close()
+  void navigator.storage?.persist?.()
+  return me
+}
+
+const newKeys = () => crypto.subtle.generateKey(ALG, false, ['sign', 'verify']) as Promise<CryptoKeyPair>
+const publicPart = async (k: CryptoKeyPair) => b64(await crypto.subtle.exportKey('raw', k.publicKey))
+
+async function post(path: string, body?: object): Promise<Response> {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) })
+  if (res.ok) return res
+  if (res.status === 410) throw new Error(path === '/api/recover' ? 'That recovery code was already used, or a newer one was made.' : 'That invite was already used or is older than a minute. Make a new one.')
+  if (res.status === 429) throw new Error('Too many attempts. Wait a minute and try again.')
+  if (res.status === 403) throw new Error('Only the owner can invite devices.')
+  throw new Error(`The server did not accept that (${res.status}).`)
+}
+
+/** Works out who this browser is. Any of the places may have been cleared, or lost in a crash. */
+export async function whoAmI(): Promise<Me | null> {
+  const local = (await load()).me
+  if (local) return local
+  const older = fromOlderVersion()
+  if (older) return keep(older, null)
+  const res = await fetch('/api/me', { cache: 'no-store' })
+  const me: unknown = res.ok ? await res.json() : null
+  return isMe(me) ? keep(me, null) : null
+}
+
+async function enter(path: string, body: object): Promise<Me> {
+  const keys = await newKeys()
+  const me = (await (await post(path, { ...body, key: await publicPart(keys), name: deviceName() })).json()) as Me
+  return keep(me, keys)
+}
+export const createWorkspace = () => enter('/api/workspace', {})
+export const recover = (ws: string, code: string) => enter('/api/recover', { ws, code })
+export const makeRecovery = async () => (await (await post('/api/recovery')).json()) as { ws: string; code: string }
+/** The number this device shows while it waits to be let in. */
+export async function myPairCode(me: Me): Promise<string> {
+  const { keys } = await load()
+  return pairCode(me.ws, me.device, keys ? await publicPart(keys) : '')
+}
+export const join = (ws: string, token: string) => enter('/api/join', { ws, token })
+
+/** Devices from before there were keys get one while their cookie still works. Safe to call on every start. */
+export async function ensureKey(me: Me): Promise<void> {
+  try {
+    const now = await load()
+    if (now.me?.device !== me.device || now.keys) return
+    const keys = await newKeys()
+    await post('/api/key', { key: await publicPart(keys) })
+    await keep(me, keys)
+  } catch {
+    // offline, or the server already has one for this device: nothing is lost, try again next time
+  }
+}
+
+const KEYS_KEPT = 4 // a device that was offline for long may still use an older one
+
+export async function keyring(ws: string): Promise<Keyring | null> {
+  try {
+    const db = await open()
+    const r = (await db.get('self', 'beam')) as Keyring | undefined
+    db.close()
+    return r?.ws === ws ? r : null
+  } catch {
+    return null
+  }
+}
+/** Keeps what is needed for Light Beam while offline. The key is stored in a form that cannot be copied out. */
+export async function keepKeyring(ws: string, b: BeamKeys): Promise<void> {
+  const old = await keyring(ws)
+  const key = await crypto.subtle.importKey('raw', fromB64(b.key), 'AES-GCM', false, ['encrypt', 'decrypt'])
+  const keys = [{ id: b.id, key }, ...(old?.keys ?? []).filter((k) => k.id !== b.id)].slice(0, KEYS_KEPT)
+  const db = await open()
+  await db.put('self', { ws, tag: b.tag, keys, devices: Object.fromEntries(b.devices.map((d) => [d.id, d.key])) }, 'beam')
+  db.close()
+}
+export const signingKey = async (me: Me) => {
+  const { me: owner, keys } = await load()
+  return owner?.device === me.device ? (keys?.privateKey ?? null) : null
+}
+
+/** Devices from before there were names. */
+export const rename = (name: string) => post('/api/name', { name }).catch(() => {})
+
+/** The cookie is gone. Prove with the key that this is still the same device, and get a new one. */
+export async function renew(me: Me): Promise<boolean> {
+  try {
+    const { keys, me: owner } = await load()
+    if (!keys || owner?.device !== me.device) return false
+    const who = { ws: me.ws, device: me.device }
+    const { nonce } = (await (await post('/api/challenge', who)).json()) as { nonce: string }
+    const sig = await crypto.subtle.sign(SIGN, keys.privateKey, new TextEncoder().encode(`statesync renew ${me.ws} ${me.device} ${nonce}`))
+    await post('/api/renew', { ...who, sig: b64(sig) })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** `own`: for another device of yours, which will share your moments. Otherwise for someone else, who will not. */
+export const invite = async (own: boolean) => (await (await post('/api/invite', { own })).json()) as { ws: string; token: string }
