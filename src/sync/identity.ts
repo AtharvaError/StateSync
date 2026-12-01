@@ -128,13 +128,13 @@ export async function finishErase(): Promise<void> {
   })))
   if (gone.every(Boolean)) localStorage.removeItem(ERASE)
 }
-let recovering: { code: string; keys: CryptoKeyPair } | null = null
-/** The code works once. So if the answer is lost, the same browser asks again with the same key, and only it can. */
+let recovering: { code: string; claim: string; keys: CryptoKeyPair } | null = null
+/** The code works once. So if the answer is lost, the same browser asks again, and only it can: it alone knows the claim. */
 export async function recover(ws: string, code: string): Promise<Me> {
-  if (recovering?.code !== code) recovering = { code, keys: await newKeys() }
+  if (recovering?.code !== code) recovering = { code, claim: crypto.randomUUID().replaceAll('-', ''), keys: await newKeys() }
   for (let k = 1; ; k++)
     try {
-      return await enter('/api/recover', { ws, code }, recovering.keys)
+      return await enter('/api/recover', { ws, code, claim: recovering.claim }, recovering.keys)
     } catch (e) {
       if (!(e instanceof TypeError) || k === 3) throw e
       await new Promise((r) => setTimeout(r, 700 * k))

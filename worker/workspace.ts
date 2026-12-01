@@ -77,8 +77,8 @@ export class Workspace extends DurableObject<Env> {
     const columns = this.sql.exec<{ name: string }>('PRAGMA table_info(devices)').toArray().map((c) => c.name)
     if (!columns.includes('joined')) this.sql.exec('ALTER TABLE devices ADD COLUMN joined INTEGER NOT NULL DEFAULT 0')
     this.sql.exec('CREATE TABLE IF NOT EXISTS recovery (hash TEXT PRIMARY KEY, device TEXT NOT NULL)')
-    if (!this.sql.exec<{ name: string }>('PRAGMA table_info(recovery)').toArray().some((c) => c.name === 'key')) {
-      this.sql.exec("ALTER TABLE recovery ADD COLUMN key TEXT NOT NULL DEFAULT ''")
+    if (!this.sql.exec<{ name: string }>('PRAGMA table_info(recovery)').toArray().some((c) => c.name === 'claim')) {
+      this.sql.exec("ALTER TABLE recovery ADD COLUMN claim TEXT NOT NULL DEFAULT ''")
       this.sql.exec('ALTER TABLE recovery ADD COLUMN used INTEGER NOT NULL DEFAULT 0')
     }
     if (!columns.includes('name')) this.sql.exec("ALTER TABLE devices ADD COLUMN name TEXT NOT NULL DEFAULT ''")
@@ -194,15 +194,15 @@ export class Workspace extends DurableObject<Env> {
     return true
   }
   /** Whoever has the code takes the place of the device that made it. That device is signed out at once. */
-  async recover(code: string, secret: string, key: string, name: string): Promise<string | null> {
+  async recover(code: string, secret: string, key: string, name: string, claim = ''): Promise<string | null> {
     if (!this.state) return null
-    const [hash, fresh] = await Promise.all([sha(code), sha(secret)])
-    const row = this.sql.exec<{ device: string; key: string; used: number }>('SELECT device, key, used FROM recovery WHERE hash = ?', hash).toArray()[0]
+    const [hash, fresh, mine] = await Promise.all([sha(code), sha(secret), claim ? sha(claim) : ''])
+    const row = this.sql.exec<{ device: string; claim: string; used: number }>('SELECT device, claim, used FROM recovery WHERE hash = ?', hash).toArray()[0]
     if (!row || this.state.roles.get(row.device) !== 'owner') return null
     // Used already. Only the very browser that used it may ask again, shortly afterwards: its answer may have been lost.
-    if (row.used && (row.key !== key || Date.now() - row.used > ASKING_MS)) return null
+    if (row.used && (!mine || row.claim !== mine || Date.now() - row.used > ASKING_MS)) return null
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec('UPDATE recovery SET key = ?, used = ? WHERE hash = ?', key, row.used || Date.now(), hash)
+      this.sql.exec('UPDATE recovery SET claim = ?, used = ? WHERE hash = ?', mine, row.used || Date.now(), hash)
       this.sql.exec('UPDATE devices SET hash = ?, key = ?, name = ? WHERE id = ?', fresh, key, name, row.device)
       // Whoever holds the old device must not be able to open this person's Light Beams.
       this.sql.exec('DELETE FROM beams WHERE person = ?', this.person(row.device))

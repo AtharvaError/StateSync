@@ -72,10 +72,10 @@ async function route(request: Request, env: Env): Promise<Response> {
 
     case 'POST /api/recover': {
       if (!(await env.NEWCOMERS.limit({ key: from })).success) return no(429, 'too many, wait a minute')
-      const body = (await readJson(request)) as { ws?: unknown; code?: unknown; key?: unknown; name?: unknown } | null
+      const body = (await readJson(request)) as { ws?: unknown; code?: unknown; key?: unknown; name?: unknown; claim?: unknown } | null
       if (typeof body?.ws !== 'string' || typeof body.code !== 'string' || !HEX32.test(body.ws) || !HEX32.test(body.code) || !isKey(body.key)) return no(400, 'bad code')
       const secret = random(16)
-      const device = await at(body.ws).recover(body.code, secret, body.key, nameOf(body.name))
+      const device = await at(body.ws).recover(body.code, secret, body.key, nameOf(body.name), typeof body.claim === 'string' && HEX32.test(body.claim) ? body.claim : '')
       if (!device) return no(410, 'code used or wrong')
       return signIn((await at(body.ws).me(body.ws, device, secret))!, body.ws, device, secret)
     }

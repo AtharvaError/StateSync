@@ -971,18 +971,21 @@ describe('a device that waited and was forgotten, but still has a connection', (
 describe('recovery', () => {
   it('the answer got lost: the same browser asks again and gets in, anyone else does not', async () => {
     await w.makeRecovery(A, secret(A), 'code')
-    expect(await w.recover('code', 's1', 'my key', 'Laptop')).toBe(A)
-    expect(await w.recover('code', 's2', 'other key', 'Thief')).toBeNull()
-    expect(await w.recover('code', 's3', 'my key', 'Laptop')).toBe(A)
+    expect(await w.recover('code', 's1', 'my key', 'Laptop', 'my secret')).toBe(A)
+    expect(await w.recover('code', 's2', 'other key', 'Thief', 'guess')).toBeNull()
+    // Public keys are public: knowing it is not enough, and neither is saying nothing.
+    expect(await w.recover('code', 's2', 'my key', 'Thief', 'guess')).toBeNull()
+    expect(await w.recover('code', 's2', 'my key', 'Thief')).toBeNull()
+    expect(await w.recover('code', 's3', 'my key', 'Laptop', 'my secret')).toBe(A)
     expect(await w.me('ws', A, 's3')).not.toBeNull()
     expect(await w.me('ws', A, 's1')).toBeNull()
   })
   it('even the same browser cannot use the code again much later', async () => {
     await w.makeRecovery(A, secret(A), 'code')
-    expect(await w.recover('code', 's1', 'my key', 'Laptop')).toBe(A)
+    expect(await w.recover('code', 's1', 'my key', 'Laptop', 'my secret')).toBe(A)
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.advanceTimersByTime(11 * 60_000)
-    expect(await w.recover('code', 's2', 'my key', 'Laptop')).toBeNull()
+    expect(await w.recover('code', 's2', 'my key', 'Laptop', 'my secret')).toBeNull()
     vi.useRealTimers()
   })
   const code = 'c0de'.repeat(8)
