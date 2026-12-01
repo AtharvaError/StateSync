@@ -76,6 +76,7 @@ export class Session {
   private release: (() => void) | null = null
   private watchdog = 0
   private closed = false
+  private blank = true // a tab that does not lead needs a new picture from the one that does
 
   constructor(me: Me) {
     this.me = me
@@ -321,6 +322,7 @@ export class Session {
     if (this.closed) return store.close()
     this.store = store
     this.replica = store.replica
+    this.blank = false
     this.leading = true
     this.acked = 0
     this.delivered.clear()
@@ -349,8 +351,9 @@ export class Session {
       signIn: async () => {
         // Once per minute at most, so a device that really lost access does not keep knocking.
         if (Date.now() - this.renewed < 60_000) return false
+        const ok = await renew(this.me) // throws when the network fails, and is then tried again later
         this.renewed = Date.now()
-        return renew(this.me)
+        return ok
       },
     })
   }
@@ -381,7 +384,7 @@ export class Session {
     if (this.closed || this.store) return
     this.watchdog = setTimeout(() => {
       if (this.store || this.closed) return
-      if (this.replica && !this.outbox.size) return
+      if (!this.blank && !this.outbox.size) return
       // A hidden tab is slow itself, so it must not judge others. It tries again when shown.
       if (document.visibilityState === 'hidden') return this.watch()
       this.campaign(true)
@@ -409,6 +412,7 @@ export class Session {
     switch (m.t) {
       case 'snapshot':
         this.replica = new Replica(m.saved)
+        this.blank = false
         this.status = m.status
         if (!this.outbox.size) clearTimeout(this.watchdog)
         for (const { draft } of this.outbox.values()) {
@@ -420,10 +424,11 @@ export class Session {
         this.replica?.mirror(m.op)
         break
       case 'entries':
-        if (!this.replica) return
+        if (!this.replica || this.blank) return
         for (const e of m.entries)
           if (this.replica.receive(e) === 'gap') {
-            this.replica = null
+            // Keeps showing what it has meanwhile: an empty one would break the screen.
+            this.blank = true
             this.say({ t: 'hello' })
             this.watch()
             return

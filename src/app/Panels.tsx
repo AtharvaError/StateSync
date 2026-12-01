@@ -350,7 +350,7 @@ function Erase() {
             session.close()
             location.replace('/')
           },
-          (x: unknown) => setNote(x instanceof TypeError ? 'This needs internet. Nothing was deleted.' : x instanceof Error ? x.message : 'Something went wrong.'),
+          (x: unknown) => setNote(x instanceof TypeError ? (navigator.onLine ? 'No answer, so it is not certain whether it was deleted. Try again.' : 'This needs internet. Nothing was deleted.') : x instanceof Error ? x.message : 'Something went wrong.'),
         )
       }}
     >

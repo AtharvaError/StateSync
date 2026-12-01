@@ -77,6 +77,10 @@ export class Workspace extends DurableObject<Env> {
     const columns = this.sql.exec<{ name: string }>('PRAGMA table_info(devices)').toArray().map((c) => c.name)
     if (!columns.includes('joined')) this.sql.exec('ALTER TABLE devices ADD COLUMN joined INTEGER NOT NULL DEFAULT 0')
     this.sql.exec('CREATE TABLE IF NOT EXISTS recovery (hash TEXT PRIMARY KEY, device TEXT NOT NULL)')
+    if (!this.sql.exec<{ name: string }>('PRAGMA table_info(recovery)').toArray().some((c) => c.name === 'key')) {
+      this.sql.exec("ALTER TABLE recovery ADD COLUMN key TEXT NOT NULL DEFAULT ''")
+      this.sql.exec('ALTER TABLE recovery ADD COLUMN used INTEGER NOT NULL DEFAULT 0')
+    }
     if (!columns.includes('name')) this.sql.exec("ALTER TABLE devices ADD COLUMN name TEXT NOT NULL DEFAULT ''")
     if (!columns.includes('key')) this.sql.exec("ALTER TABLE devices ADD COLUMN key TEXT NOT NULL DEFAULT ''")
     this.lastLane = this.sql.exec<{ at: number }>('SELECT coalesce(max(at), 0) AS at FROM lanes').one().at
@@ -166,7 +170,11 @@ export class Workspace extends DurableObject<Env> {
   /** Requests nobody answered. Forgotten, so that nobody lets one in by accident much later. */
   private forgetAsking() {
     for (const d of this.sql.exec<{ id: string }>('SELECT id FROM devices WHERE joined > 0 AND joined < ?', Date.now() - ASKING_MS).toArray())
-      if (!this.state!.roles.has(d.id)) this.sql.exec('DELETE FROM devices WHERE id = ?', d.id)
+      if (!this.state!.roles.has(d.id)) {
+        this.sql.exec('DELETE FROM devices WHERE id = ?', d.id)
+        // It may still be connected. Without this it would wait for ever, and nothing here could look it up.
+        for (const ws of this.ctx.getWebSockets()) if ((ws.deserializeAttachment() as { device: string }).device === d.id) ws.close(4005, 'not let in')
+      }
   }
   private asking(device: string): Asking[] {
     this.forgetAsking()
@@ -182,17 +190,19 @@ export class Workspace extends DurableObject<Env> {
     if (!(await this.knows(device, secret)) || this.state!.roles.get(device) !== 'owner' || this.tooFast(device)) return false
     const hash = await sha(code)
     this.sql.exec('DELETE FROM recovery WHERE device = ?', device)
-    this.sql.exec('INSERT INTO recovery VALUES (?, ?)', hash, device)
+    this.sql.exec('INSERT INTO recovery (hash, device) VALUES (?, ?)', hash, device)
     return true
   }
   /** Whoever has the code takes the place of the device that made it. That device is signed out at once. */
   async recover(code: string, secret: string, key: string, name: string): Promise<string | null> {
     if (!this.state) return null
     const [hash, fresh] = await Promise.all([sha(code), sha(secret)])
-    const row = this.sql.exec<{ device: string }>('SELECT device FROM recovery WHERE hash = ?', hash).toArray()[0]
+    const row = this.sql.exec<{ device: string; key: string; used: number }>('SELECT device, key, used FROM recovery WHERE hash = ?', hash).toArray()[0]
     if (!row || this.state.roles.get(row.device) !== 'owner') return null
+    // Used already. Only the very browser that used it may ask again, shortly afterwards: its answer may have been lost.
+    if (row.used && (row.key !== key || Date.now() - row.used > ASKING_MS)) return null
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec('DELETE FROM recovery WHERE hash = ?', hash)
+      this.sql.exec('UPDATE recovery SET key = ?, used = ? WHERE hash = ?', key, row.used || Date.now(), hash)
       this.sql.exec('UPDATE devices SET hash = ?, key = ?, name = ? WHERE id = ?', fresh, key, name, row.device)
       // Whoever holds the old device must not be able to open this person's Light Beams.
       this.sql.exec('DELETE FROM beams WHERE person = ?', this.person(row.device))
@@ -449,7 +459,7 @@ export class Workspace extends DurableObject<Env> {
     const person = this.person(device)
     for (const ws of this.ctx.getWebSockets()) {
       const other = (ws.deserializeAttachment() as { device: string }).device
-      if (ws === except || !other || this.person(other) !== person) continue
+      if (ws === except || !other || this.sql.exec('SELECT 1 FROM devices WHERE id = ? AND person = ?', other, person).toArray().length === 0) continue
       const r = this.reply(other, this.log.length)
       if (!canRead(r.me)) continue
       try {
@@ -585,12 +595,16 @@ export class Workspace extends DurableObject<Env> {
       if (!(await this.knows(device, request.headers.get('x-secret') ?? ''))) return new Response('signed out', { status: 401 })
     }
     // Tabs of one device share one socket, so a handful is plenty. The unnamed ones are connection checks.
-    const open = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN && (ws.deserializeAttachment() as { device: string }).device === device).length
-    if (upgrade && open >= (device ? MAX_SOCKETS : 200)) return new Response('too many', { status: 429 })
+    type Tag = { device: string; at?: number }
+    const open = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN && (ws.deserializeAttachment() as Tag).device === device)
+    if (upgrade && !device && open.length >= 200) return new Response('too many', { status: 429 })
+    // The newest is the one in use. Phones that change networks leave dead ones behind.
+    const age = (ws: WebSocket) => (ws.deserializeAttachment() as Tag).at ?? 0
+    if (upgrade && device) for (const ws of open.sort((a, b) => age(a) - age(b)).slice(0, Math.max(0, open.length - MAX_SOCKETS + 1))) ws.close(4008, 'replaced by a newer one')
     if (!upgrade) return new Response('expected websocket', { status: 426 })
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
-    server.serializeAttachment({ device })
+    server.serializeAttachment({ device, at: Date.now() })
     return new Response(null, { status: 101, webSocket: client })
   }
 

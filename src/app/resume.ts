@@ -294,13 +294,15 @@ export function useResume(session: Session) {
     ready.current = false
     const began = performance.now()
     const interrupted = () => touched.current > began
-    const r = await restore(session, m, undo, interrupted, already)
-    // What was rebuilt is not news. But what somebody did meanwhile is, so it must not be swallowed.
-    last.current = interrupted() ? handMade(m) : handMade(capture(session))
-    if (!interrupted()) touched.current = -Infinity
-    ready.current = true
-    if (interrupted()) soon.current()
-    return r
+    try {
+      return await restore(session, m, undo, interrupted, already)
+    } finally {
+      // What was rebuilt is not news. But what somebody did meanwhile is, so it must not be swallowed.
+      last.current = interrupted() ? handMade(m) : handMade(capture(session))
+      if (!interrupted()) touched.current = -Infinity
+      ready.current = true // whatever happened, or nothing would be recorded from here on
+      if (interrupted()) soon.current()
+    }
   }
 
   // Opening: the screen already shows it (see openOwnMoment); place, focus and the check remain.

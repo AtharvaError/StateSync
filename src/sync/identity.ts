@@ -53,13 +53,25 @@ async function keep(me: Me, keys: CryptoKeyPair | null): Promise<Me> {
 const newKeys = () => crypto.subtle.generateKey(ALG, false, ['sign', 'verify']) as Promise<CryptoKeyPair>
 const publicPart = async (k: CryptoKeyPair) => b64(await crypto.subtle.exportKey('raw', k.publicKey))
 
+/** The server answered, and it was not a yes. */
+class Answer extends Error {
+  status: number
+  constructor(status: number, text: string) {
+    super(text)
+    this.status = status
+  }
+}
+/** A network that swallows everything must not keep a button pressed for ever. No answer counts as no connection. */
+const within = (ms: number) => (e: unknown) => {
+  throw e instanceof DOMException ? new TypeError(`no answer within ${ms} ms`) : e
+}
 async function post(path: string, body?: object): Promise<Response> {
-  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) })
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(15_000) }).catch(within(15_000))
   if (res.ok) return res
-  if (res.status === 410) throw new Error(path === '/api/recover' ? 'That recovery code was already used, or a newer one was made.' : 'That invite was already used or is older than a minute. Make a new one.')
-  if (res.status === 429) throw new Error('Too many attempts. Wait a minute and try again.')
-  if (res.status === 403) throw new Error('Only the owner can invite devices.')
-  throw new Error(`The server did not accept that (${res.status}).`)
+  if (res.status === 410) throw new Answer(410, path === '/api/recover' ? 'That recovery code was already used, or a newer one was made.' : 'That invite was already used or is older than a minute. Make a new one.')
+  if (res.status === 429) throw new Answer(429, 'Too many attempts. Wait a minute and try again.')
+  if (res.status === 403) throw new Answer(403, path === '/api/invite' ? 'Only the owner can invite devices.' : 'Only an owner can do that.')
+  throw new Answer(res.status, `The server did not accept that (${res.status}).`)
 }
 
 /** Works out who this browser is. Any of the places may have been cleared, or lost in a crash. */
@@ -68,26 +80,35 @@ export async function whoAmI(): Promise<Me | null> {
   if (local) return local
   const older = fromOlderVersion()
   if (older) return keep(older, null)
-  const res = await fetch('/api/me', { cache: 'no-store' })
+  const res = await fetch('/api/me', { cache: 'no-store', signal: AbortSignal.timeout(8_000) })
   const me: unknown = res.ok ? await res.json() : null
   return isMe(me) ? keep(me, null) : null
 }
 
-async function enter(path: string, body: object): Promise<Me> {
-  const keys = await newKeys()
+async function enter(path: string, body: object, keys?: CryptoKeyPair): Promise<Me> {
+  keys ??= await newKeys()
   const me = (await (await post(path, { ...body, key: await publicPart(keys), name: deviceName() })).json()) as Me
   return keep(me, keys)
 }
 export const createWorkspace = () => enter('/api/workspace', {})
 /** Deletes the workspace everywhere the server has it, and then what this browser remembers of it. */
 export async function erase(me: Me): Promise<void> {
-  await post('/api/erase')
+  try {
+    await post('/api/erase')
+  } catch (e) {
+    // An earlier answer was lost, and now the server does not know this device any more: it was deleted then.
+    if (!(unsure && e instanceof Answer && e.status === 401)) {
+      unsure ||= e instanceof TypeError && navigator.onLine
+      throw e
+    }
+  }
   localStorage.setItem(ERASE, me.ws)
   localStorage.removeItem(KEY)
   const db = await open()
   await db.clear('self')
   db.close()
 }
+let unsure = false
 const ERASE = 'ss-erase'
 /**
  * The rest of a deletion, when the app starts again: only then is no old page left that would save its last moment once more.
@@ -105,7 +126,18 @@ export async function finishErase(): Promise<void> {
   })))
   if (gone.every(Boolean)) localStorage.removeItem(ERASE)
 }
-export const recover = (ws: string, code: string) => enter('/api/recover', { ws, code })
+let recovering: { code: string; keys: CryptoKeyPair } | null = null
+/** The code works once. So if the answer is lost, the same browser asks again with the same key, and only it can. */
+export async function recover(ws: string, code: string): Promise<Me> {
+  if (recovering?.code !== code) recovering = { code, keys: await newKeys() }
+  for (let k = 1; ; k++)
+    try {
+      return await enter('/api/recover', { ws, code }, recovering.keys)
+    } catch (e) {
+      if (!(e instanceof TypeError) || k === 3) throw e
+      await new Promise((r) => setTimeout(r, 700 * k))
+    }
+}
 export const makeRecovery = async () => (await (await post('/api/recovery')).json()) as { ws: string; code: string }
 /** The number this device shows while it waits to be let in. */
 export async function myPairCode(me: Me): Promise<string> {
@@ -156,7 +188,7 @@ export const signingKey = async (me: Me) => {
 /** Devices from before there were names. */
 export const rename = (name: string) => post('/api/name', { name }).catch(() => {})
 
-/** The cookie is gone. Prove with the key that this is still the same device, and get a new one. */
+/** Throws when it could not be asked. The cookie is gone. Prove with the key that this is still the same device, and get a new one. */
 export async function renew(me: Me): Promise<boolean> {
   try {
     const { keys, me: owner } = await load()
@@ -166,8 +198,10 @@ export async function renew(me: Me): Promise<boolean> {
     const sig = await crypto.subtle.sign(SIGN, keys.privateKey, new TextEncoder().encode(`statesync renew ${me.ws} ${me.device} ${nonce}`))
     await post('/api/renew', { ...who, sig: b64(sig) })
     return true
-  } catch {
-    return false
+  } catch (e) {
+    // A refusal is final. No connection, or a busy server, is not: the caller tries again.
+    if (e instanceof Answer && e.status < 500 && e.status !== 429) return false
+    throw e
   }
 }
 

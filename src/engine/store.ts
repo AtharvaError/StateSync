@@ -129,9 +129,14 @@ export class Store {
 
   /** Everything another tab needs to show the same thing. */
   async snapshot(): Promise<Saved> {
-    const onDisk = await this.db.getAll('entries')
-    const last = onDisk.at(-1)?.rev ?? 0
-    const entries = [...onDisk, ...this.unsaved.filter((e) => e.rev > last)]
+    // An edit may be confirmed while the disk is being read. It would then be missing from both halves, so look again.
+    let entries: Entry[] = []
+    for (let k = 0; k < 50; k++) {
+      const onDisk = await this.db.getAll('entries')
+      const last = onDisk.at(-1)?.rev ?? 0
+      entries = [...onDisk, ...this.unsaved.filter((e) => e.rev > last)]
+      if ((entries.at(-1)?.rev ?? 0) === this.replica.state.rev) break
+    }
     const { owner, device, seq, pending, carried } = this.replica
     return { owner, device, seq, pending, entries, carried }
   }

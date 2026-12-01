@@ -943,7 +943,40 @@ describe('pairing', () => {
     expect((await say(A, [])).asking).toEqual([{ id: B, name: 'Android phone', key: 'k'.repeat(87), own: false }])
   })
 })
+describe('a device that waited and was forgotten, but still has a connection', () => {
+  const MOMENT = { v: 1, name: 'Phone', rev: 0, stage: 'data', view: null, panel: null, selected: null, anchor: null, zoom: 1, drafts: {}, caret: null, calc: { input: '1', tape: [] } }
+  const moment = async (d: string) => JSON.parse(JSON.stringify(await w.sync(d, secret(d), JSON.stringify({ v: 2, n: ++n, rev: 0, ops: [], lanes: 0, beam: '', moment: MOMENT })))) as Reply
+  it('does not stop the others from being answered', async () => {
+    await say(A, [op(A, 1)])
+    await join(B)
+    listen(A)
+    listen(B)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.advanceTimersByTime(11 * 60_000)
+    expect((await say(A, [])).asking).toEqual([])
+    expect((await moment(A)).me).toBe('owner')
+    vi.useRealTimers()
+  })
+  it('is disconnected, so that it can say so', async () => {
+    await join(B)
+    listen(B)
+    const closed = vi.spyOn(sockets[0]!, 'close')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.advanceTimersByTime(11 * 60_000)
+    await say(A, [])
+    expect(closed).toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+})
 describe('recovery', () => {
+  it('the answer got lost: the same browser asks again and gets in, anyone else does not', async () => {
+    await w.makeRecovery(A, secret(A), 'code')
+    expect(await w.recover('code', 's1', 'my key', 'Laptop')).toBe(A)
+    expect(await w.recover('code', 's2', 'other key', 'Thief')).toBeNull()
+    expect(await w.recover('code', 's3', 'my key', 'Laptop')).toBe(A)
+    expect(await w.me('ws', A, 's3')).not.toBeNull()
+    expect(await w.me('ws', A, 's1')).toBeNull()
+  })
   const code = 'c0de'.repeat(8)
   it('takes the place of the lost device, once, and continues its count', async () => {
     await say(A, [op(A, 1), op(A, 2)])

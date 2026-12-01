@@ -252,7 +252,8 @@ ok('oversized, binary and garbage messages are refused without harm')
 
 {
   const many = await Promise.all(Array.from({ length: 14 }, () => socket('/api/live', { Cookie: A.cookie, Origin: BASE })))
-  const opened = many.filter(Boolean)
+  await new Promise((r) => setTimeout(r, 1500))
+  const opened = many.filter((w) => w?.readyState === WebSocket.OPEN)
   assert.ok(opened.length >= 4 && opened.length <= 8, `${opened.length} sockets for one device`)
   for (const w of opened) w.close()
   await new Promise((r) => setTimeout(r, 1500))
