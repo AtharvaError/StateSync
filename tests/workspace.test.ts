@@ -977,6 +977,14 @@ describe('recovery', () => {
     expect(await w.me('ws', A, 's3')).not.toBeNull()
     expect(await w.me('ws', A, 's1')).toBeNull()
   })
+  it('even the same browser cannot use the code again much later', async () => {
+    await w.makeRecovery(A, secret(A), 'code')
+    expect(await w.recover('code', 's1', 'my key', 'Laptop')).toBe(A)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.advanceTimersByTime(11 * 60_000)
+    expect(await w.recover('code', 's2', 'my key', 'Laptop')).toBeNull()
+    vi.useRealTimers()
+  })
   const code = 'c0de'.repeat(8)
   it('takes the place of the lost device, once, and continues its count', async () => {
     await say(A, [op(A, 1), op(A, 2)])

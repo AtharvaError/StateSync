@@ -61,6 +61,8 @@ class Answer extends Error {
     this.status = status
   }
 }
+/** Worth trying again: no connection, or a server that is busy. Anything else is a refusal. */
+export const temporary = (e: unknown) => e instanceof TypeError || (e instanceof Answer && (e.status === 429 || e.status >= 500))
 /** A network that swallows everything must not keep a button pressed for ever. No answer counts as no connection. */
 const within = (ms: number) => (e: unknown) => {
   throw e instanceof DOMException ? new TypeError(`no answer within ${ms} ms`) : e
@@ -200,8 +202,8 @@ export async function renew(me: Me): Promise<boolean> {
     return true
   } catch (e) {
     // A refusal is final. No connection, or a busy server, is not: the caller tries again.
-    if (e instanceof Answer && e.status < 500 && e.status !== 429) return false
-    throw e
+    if (temporary(e)) throw e
+    return false
   }
 }
 

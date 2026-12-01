@@ -76,6 +76,20 @@ const scenes = {
     await online(page)
   },
 
+  'a lost login on a busy server is renewed as soon as it answers': async () => {
+    const { ctx, page } = await open()
+    await create(page)
+    await sleep(1500)
+    await ctx.clearCookies()
+    let busy = true
+    await page.route('**/api/challenge', (r) => (busy ? r.fulfill({ status: 429, body: '{}' }) : r.continue()))
+    await page.reload()
+    await page.getByRole('navigation', { name: 'Steps' }).waitFor()
+    await sleep(4000)
+    busy = false
+    await online(page)
+  },
+
   'a page that hangs does not keep the start page away': async () => {
     const { page } = await open((p) => p.route('**/api/me', () => {}))
     await page.getByRole('button', { name: 'Create a workspace' }).waitFor({ timeout: 15_000 })
@@ -83,11 +97,13 @@ const scenes = {
   },
 
   'a request that hangs gives the button back': async () => {
-    const { page } = await open()
-    await page.route('**/api/workspace', () => {})
+    // Before the page is opened: switched on while it loads, the interception sometimes does not work.
+    const { page } = await open((p) => p.route('**/api/workspace', () => {}))
     const b = page.getByRole('button', { name: 'Create a workspace' })
     await b.click()
     await page.getByRole('alert').waitFor({ timeout: 30_000 })
+    const said = await page.getByRole('alert').innerText()
+    assert.ok(/internet|connection/i.test(said), `it says: ${said}`)
     assert.ok(await b.isEnabled())
   },
 
@@ -118,15 +134,32 @@ const scenes = {
     const link = await page.getByTestId('recovery').innerText()
     let n = 0
     const N = await open((p) => p.route('**/api/recover', async (r) => {
-      if (n++) return r.continue()
+      if (n++ >= 3) return r.continue() // more than the page tries by itself
       await r.fetch()
       await r.abort()
     }), link)
     await N.page.getByRole('button', { name: 'Recover', exact: true }).click()
-    await sleep(2500)
+    await sleep(5000)
     if (await N.page.getByRole('button', { name: 'Recover', exact: true }).count()) await N.page.getByRole('button', { name: 'Recover', exact: true }).click()
     await N.page.getByRole('navigation', { name: 'Steps' }).waitFor()
     await synced(N.page)
+  },
+
+  'joining without a connection: the invite is still there when it is back': async () => {
+    const { page } = await open()
+    await create(page)
+    await devices(page)
+    const token = page.waitForResponse('**/api/invite').then((r) => r.json())
+    await page.getByRole('button', { name: 'Invite someone else' }).click()
+    const { ws, token: t } = await token
+    let cut = true
+    const N = await open((p) => p.route('**/api/join', (r) => (cut ? r.abort() : r.continue())), `${BASE}/#${ws}.${t}`)
+    await N.page.getByRole('button', { name: 'Join', exact: true }).click()
+    await N.page.getByRole('alert').waitFor()
+    cut = false
+    await N.page.getByRole('button', { name: 'Join', exact: true }).click()
+    await N.page.getByTestId('code').filter({ hasText: /[0-9]/ }).waitFor()
+    assert.equal(await N.page.getByRole('button', { name: 'Create a workspace' }).count(), 0)
   },
 
   'a device that keeps losing its connection can always open a new one': async () => {

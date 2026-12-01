@@ -1,6 +1,6 @@
 // Before the studio: create a workspace, join one with an invite, or open the one this device belongs to.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { createWorkspace, join, recover, whoAmI } from '../sync/identity'
+import { createWorkspace, join, recover, temporary, whoAmI } from '../sync/identity'
 import type { Me } from '../sync/protocol'
 import { Session } from '../sync/session'
 import { SessionContext, setCurrent } from './model'
@@ -48,13 +48,14 @@ export function Gate({ children }: { children: ReactNode }) {
       setMe(next)
     } catch (e) {
       setError(why(e))
+      if (temporary(e)) return // the link is still good
     } finally {
       setBusy(false)
-      // One use only: do not leave it in the address bar or history.
-      history.replaceState(null, '', location.pathname)
-      setTicket(null)
-      setLost(null)
     }
+    // One use only: do not leave it in the address bar or history.
+    history.replaceState(null, '', location.pathname)
+    setTicket(null)
+    setLost(null)
   }
   const alert = error && <p role="alert" className="mt-4 font-semibold text-signal">{error}</p>
 
@@ -74,6 +75,7 @@ export function Gate({ children }: { children: ReactNode }) {
             setTicket(null)
           }}>Cancel</button>
         </div>
+        {alert}
       </Page>
     )
   if (lost)
@@ -88,6 +90,7 @@ export function Gate({ children }: { children: ReactNode }) {
             setLost(null)
           }}>Cancel</button>
         </div>
+        {alert}
       </Page>
     )
   if (me === 'loading') return <Page><p>Opening.</p></Page>
