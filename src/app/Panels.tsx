@@ -48,10 +48,10 @@ export function Side({ resume }: { resume: Resume }) {
       aria-label={title}
       data-testid="panel"
       data-panel={show}
-      className="fixed inset-x-0 bottom-0 z-30 flex max-h-[62dvh] flex-col border-t border-ink bg-paper pb-[env(safe-area-inset-bottom)] lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:self-start lg:border lg:border-line"
+      className="fixed inset-x-0 bottom-0 z-30 flex max-h-[62dvh] flex-col animate-fade rounded-t-2xl border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_40px_-12px_rgb(23_20_43/0.25)] lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:self-start lg:rounded-2xl lg:border lg:bg-white/85 lg:shadow-sm"
     >
       <div className="flex items-center justify-between border-b border-line pl-4">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
         <button className="min-h-11 min-w-11" aria-label={`Close ${title.toLowerCase()}`} onClick={close}>×</button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">

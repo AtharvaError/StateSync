@@ -33,7 +33,8 @@ async function check(page, step) {
       const b = e.getBoundingClientRect()
       return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.sr-only') && !e.classList.contains('sr-only')
     }
-    const scrollers = (e) => e.closest('.overflow-x-auto, .overflow-auto')
+    // Pure decoration (aria-hidden) may reach past the edge when its parent clips it; content may not.
+    const scrollers = (e) => e.closest('.overflow-x-auto, .overflow-auto') || (e.closest('[aria-hidden=true]') && e.closest('.overflow-hidden'))
     return {
       overflow: Math.max(innerWidth, document.documentElement.scrollWidth) - screen,
       out: [...document.querySelectorAll('body *')].filter((e) => seen(e) && !scrollers(e) && e.getBoundingClientRect().right > screen + 1).map((e) => e.outerHTML.slice(0, 90)),

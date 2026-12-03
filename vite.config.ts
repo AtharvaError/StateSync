@@ -14,13 +14,13 @@ export default defineConfig({
         short_name: 'StateSync',
         display: 'standalone',
         start_url: '/',
-        background_color: '#f4f5f3',
-        theme_color: '#f4f5f3',
+        background_color: '#f6f4ef',
+        theme_color: '#f6f4ef',
         icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {
         // The scanner's .wasm must be precached or Light Beam breaks offline.
-        globPatterns: ['**/*.{js,css,html,svg,wasm}'],
+        globPatterns: ['**/*.{js,css,html,svg,wasm,woff2}'],
         maximumFileSizeToCacheInBytes: 3_000_000,
         navigateFallbackDenylist: [/^\/api\//],
         // First visit: take control at once, so "works offline" is true without a reload.

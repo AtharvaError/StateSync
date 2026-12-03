@@ -110,20 +110,48 @@ export function addColumn(s: Session, m: Model) {
   if (free) act(() => s.edit('app', `col-${free}`, `Column ${COLUMNS.indexOf(free) + 1}`))
 }
 
-const SAMPLE: [string, number, number, number][] = [
-  ['Jan', 42000, 31000, 320], ['Feb', 45500, 31800, 341], ['Mar', 51200, 34100, 388], ['Apr', 48900, 33600, 371], ['May', 55300, 35200, 420], ['Jun', 60100, 37900, 455],
-  ['Jul', 58400, 38300, 442], ['Aug', 62700, 39100, 476], ['Sep', 67900, 41600, 512], ['Oct', 66200, 42000, 499], ['Nov', 73800, 44700, 561], ['Dec', 81500, 48200, 634],
-]
-export function addSample(s: Session) {
+type Sample = { name: string; about: string; columns: [string, string, string]; rows: [string, number, number, number][] }
+export const SAMPLES = {
+  sales: {
+    name: 'Yearly sales', about: '12 months of revenue, cost and orders', columns: ['Revenue', 'Cost', 'Orders'],
+    rows: [
+      ['Jan', 42000, 31000, 320], ['Feb', 45500, 31800, 341], ['Mar', 51200, 34100, 388], ['Apr', 48900, 33600, 371], ['May', 55300, 35200, 420], ['Jun', 60100, 37900, 455],
+      ['Jul', 58400, 38300, 442], ['Aug', 62700, 39100, 476], ['Sep', 67900, 41600, 512], ['Oct', 66200, 42000, 499], ['Nov', 73800, 44700, 561], ['Dec', 81500, 48200, 634],
+    ],
+  },
+  traffic: {
+    name: 'Website traffic', about: '12 weeks of visitors, sign-ups and page views', columns: ['Visitors', 'Sign-ups', 'Page views'],
+    rows: [
+      ['Week 1', 3200, 96, 9800], ['Week 2', 3550, 104, 10900], ['Week 3', 3480, 99, 10400], ['Week 4', 4120, 131, 12700], ['Week 5', 4380, 140, 13600], ['Week 6', 4010, 118, 12100],
+      ['Week 7', 4870, 162, 15300], ['Week 8', 5230, 177, 16400], ['Week 9', 6940, 251, 22800], ['Week 10', 6120, 214, 19700], ['Week 11', 6650, 236, 21200], ['Week 12', 7310, 268, 23900],
+    ],
+  },
+  cafe: {
+    name: 'Café week', about: '7 days of coffees, pastries and takings', columns: ['Coffees', 'Pastries', 'Takings'],
+    rows: [['Mon', 182, 64, 702], ['Tue', 175, 58, 668], ['Wed', 196, 71, 761], ['Thu', 204, 77, 798], ['Fri', 248, 95, 972], ['Sat', 311, 142, 1287], ['Sun', 266, 128, 1118]],
+  },
+  energy: {
+    name: 'Home energy', about: '12 months of solar, grid use and the bill', columns: ['Solar kWh', 'Grid kWh', 'Bill'],
+    rows: [
+      ['Jan', 95, 410, 118], ['Feb', 140, 365, 104], ['Mar', 235, 300, 86], ['Apr', 330, 230, 66], ['May', 410, 185, 53], ['Jun', 455, 160, 46],
+      ['Jul', 470, 170, 49], ['Aug', 420, 175, 50], ['Sep', 320, 215, 62], ['Oct', 210, 290, 83], ['Nov', 120, 370, 106], ['Dec', 80, 425, 122],
+    ],
+  },
+} satisfies Record<string, Sample>
+export type SampleName = keyof typeof SAMPLES
+
+/** The same row ids on every device: two devices that load a sample at once end up with one table, not two. */
+export function addSample(s: Session, which: SampleName = 'sales') {
+  const sample: Sample = SAMPLES[which]
   const set = (e: string, f: string, v: Value) => act(() => s.edit(e, f, v))
-  ;['Revenue', 'Cost', 'Orders'].forEach((n, i) => set('app', `col-${COLUMNS[i]}`, n))
-  SAMPLE.forEach(([label, ...cells], i) => {
+  sample.columns.forEach((n, i) => set('app', `col-${COLUMNS[i]}`, n))
+  sample.rows.forEach(([label, ...cells], i) => {
     const r = `r:0-${String(i).padStart(2, '0')}`
     set(r, 'alive', true)
     set(r, 'label', label)
     cells.forEach((v, c) => set(r, COLUMNS[c]!, v))
   })
-  if (!s.get('app', 'name')) set('app', 'name', 'Yearly sales')
+  if (!s.get('app', 'name')) set('app', 'name', sample.name)
 }
 
 /** Back to the same start before every demonstration, on every device of the workspace. Only in chaos mode. */

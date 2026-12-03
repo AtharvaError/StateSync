@@ -17,8 +17,8 @@ export function ResumeCard({ resume }: { resume: Resume }) {
   const drafts = Object.entries(moment.drafts)
   const news = since(session, lane)
   return (
-    <section aria-label="Continue where you left off" data-testid="resume" onMouseDown={keepTyping} className="mt-4 border-2 border-ink bg-white p-4 sm:p-6">
-      <p className="text-sm text-dim">On your {moment.name}, {ago(lane.age)}</p>
+    <section aria-label="Continue where you left off" data-testid="resume" onMouseDown={keepTyping} className="glow-card mt-4 p-4 sm:p-6">
+      <p className="text-sm font-medium text-teal">On your {moment.name}, {ago(lane.age)}</p>
       <h2 className="mt-1 text-2xl font-semibold text-balance break-words">{sentence(session, moment)}</h2>
       {(drafts.length > 0 || moment.calc.input || moment.calc.tape.length > 0) && (
         <dl className="mt-4 border-t border-line">

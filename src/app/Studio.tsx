@@ -11,6 +11,7 @@ import { Publish, PublishBanner } from './Publish'
 import { useResume } from './resume'
 import { ReceiptBar, ResumeCard } from './ResumeCard'
 import { useStatus } from './status'
+import { Logo } from './Logo'
 import { TextField } from './TextField'
 import { toast, Toasts } from './Toast'
 import { setUi, useUi, type Stage } from './ui'
@@ -58,8 +59,9 @@ export function Studio() {
 
   return (
     <div className={`mx-auto max-w-7xl px-4 ${shownPanel(ui, m) ? 'pb-[66dvh] lg:pb-24' : 'pb-24'}`}>
-      <header data-anchor="app" className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-line py-3">
-        <div className="min-w-0 flex-1 basis-60">
+      <header data-anchor="app" className="panel mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4">
+        <Logo className="size-9 shrink-0 rounded-[0.6rem] shadow-md shadow-violet/25" />
+        <div className="min-w-0 flex-1 basis-52">
           <h1 className="sr-only">{m.name || 'Untitled dashboard'}</h1>
           <TextField entity="app" field="name" label="Dashboard name" hideLabel max={120} placeholder="Name this dashboard" bare className="-ml-3 text-xl font-semibold" />
         </div>
@@ -70,22 +72,23 @@ export function Studio() {
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 border-b border-line">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 border-b border-line">
         <nav aria-label="Steps" className="flex">
           {STAGES.map((s, i) => (
             <button
               key={s}
               aria-current={view === s ? 'step' : undefined}
-              className={`mr-2 min-h-11 min-w-12 border-b-2 px-1 sm:mr-5 ${view === s ? 'border-ink font-semibold' : 'border-transparent text-dim'}`}
+              className={`group mr-1 flex min-h-11 min-w-12 items-center gap-2 rounded-t-lg border-b-2 px-2 transition-colors sm:mr-3 ${view === s ? 'border-ink font-semibold' : i <= stageNumber(m.stage) ? 'text-dim [border-image:linear-gradient(90deg,var(--color-violet),var(--color-glow))_1] hover:text-ink' : 'border-transparent text-dim hover:text-ink'}`}
               onClick={() => setUi({ view: s })}
             >
-              <span aria-hidden="true" className="mr-1 hidden sm:inline">{i + 1}</span>
+              <span aria-hidden="true" className={`hidden size-6 place-items-center rounded-full text-xs font-bold transition-colors sm:grid ${view === s ? 'bg-ink text-white' : i <= stageNumber(m.stage) ? 'bg-linear-to-br from-violet to-iris text-white' : 'border border-line bg-white text-dim'}`}>{i + 1}</span>
               {NAMES[s]}
               {i <= stageNumber(m.stage) && <span className="sr-only">, reached</span>}
             </button>
           ))}
         </nav>
         <p role="status" className="py-2 text-sm">
+          <span aria-hidden="true" className={`mr-2 inline-block size-2 rounded-full align-middle ${trouble || session.status.link === 'signed-out' ? 'bg-signal' : session.status.link === 'live' || session.status.link === 'http' ? (text === 'All changes synced.' ? 'animate-beat bg-glow' : 'bg-iris') : 'bg-dim'}`} />
           <strong data-testid="saved">{text}</strong> <span className="text-dim" data-testid="link" data-link={session.status.link}>{session.status.access === 'revoked' ? '' : where}</span>
           {drafts > 0 && <button className="ml-1 min-h-11 underline underline-offset-4" data-testid="drafts" onMouseDown={(e) => e.preventDefault()} onClick={() => toggle('drafts')}>{drafts === 1 ? 'One field is' : `${drafts} fields are`} not finished.</button>}
           {session.status.access === 'viewer' && <span className="text-dim"> View only. Edits are held for the owner.</span>}
@@ -100,14 +103,14 @@ export function Studio() {
       <PublishBanner view={view} />
       <BeamBanner />
         <div className="flex flex-col gap-6 pt-6 lg:flex-row">
-          <main className="min-w-0 flex-1" data-view={view}>
+          <main className="min-w-0 flex-1 animate-fade" key={view} data-view={view}>
             {view === 'data' && <DataStage />}
             {view === 'design' && <Canvas />}
             {view === 'review' && <Review model={m} />}
             {view === 'publish' && <Publish model={m} />}
             {next && (
               <div className="mt-8 flex justify-end border-t border-line pt-4">
-                <button className="btn btn-solid" onClick={() => go(next)}>Continue to {NAMES[next].toLowerCase()}</button>
+                <button className="btn btn-solid group" onClick={() => go(next)}>Continue to {NAMES[next].toLowerCase()}<span aria-hidden="true" className="ml-2 transition-transform group-hover:translate-x-1">→</span></button>
               </div>
             )}
           </main>
@@ -126,12 +129,13 @@ function Review({ model: m }: { model: Model }) {
   const list = problems(session, m)
   return (
     <section>
-      <h2 className="text-2xl font-semibold">{list.length === 0 ? 'Ready to publish' : list.length === 1 ? 'One thing to fix' : `${list.length} things to fix`}</h2>
+      <p className="text-sm font-semibold tracking-widest text-teal uppercase">Step 3 of 4</p>
+      <h2 className="mt-1 text-2xl font-semibold">{list.length === 0 ? 'Ready to publish' : list.length === 1 ? 'One thing to fix' : `${list.length} things to fix`}</h2>
       {list.length > 0 && (
-        <ul className="mt-3 border-t border-line" data-testid="problems">
+        <ul className="panel mt-4 divide-y divide-line overflow-hidden" data-testid="problems">
           {list.map((p, i) => (
-            <li key={i} className="flex items-center justify-between gap-4 border-b border-line">
-              <span className="py-2 break-words">{p.text}</span>
+            <li key={i} className="flex items-center justify-between gap-4 pl-4">
+              <span className="flex items-center gap-3 py-3 break-words"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-signal" />{p.text}</span>
               <button className="min-h-11 min-w-14 shrink-0 px-2 underline underline-offset-4" aria-label={`Fix: ${p.text}`} onClick={() => setUi(p.go ? { view: p.go.view, ...(p.go.widget ? { selected: p.go.widget, panel: 'widget' as const } : {}) } : { panel: 'conflicts' })}>Fix</button>
             </li>
           ))}

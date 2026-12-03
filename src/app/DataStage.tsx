@@ -1,10 +1,21 @@
 import { useRef } from 'react'
 import { COLUMNS, type Value } from '../engine/op'
-import { addColumn, addRow, addSample, MAX_ROWS, remove, useModel, useSession } from './model'
+import { addColumn, addRow, addSample, MAX_ROWS, remove, SAMPLES, useModel, useSession } from './model'
 import { parseNumber, TextField } from './TextField'
 import { useUi } from './ui'
 
 const number = (v: Value | undefined) => (typeof v === 'number' ? String(v) : '')
+
+/** A glance at the shape of a sample's first column. Decoration: the text next to it says what it is. */
+function Spark({ values }: { values: number[] }) {
+  const [lo, hi] = [Math.min(...values), Math.max(...values)]
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${28 - ((v - lo) / (hi - lo || 1)) * 24}`).join(' ')
+  return (
+    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="h-8 w-full" aria-hidden="true">
+      <polyline points={pts} fill="none" stroke="var(--color-violet)" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
 
 export function DataStage() {
   const session = useSession()
@@ -14,9 +25,10 @@ export function DataStage() {
 
   if (!m.columns.length && !m.rows.length)
     return (
-      <section className="max-w-prose">
-        <h2 className="text-2xl font-semibold">Start with data</h2>
-        <p className="mt-2 text-dim">A dashboard is drawn from a small table. Use the sample year of sales, or begin with an empty table.</p>
+      <section className="glow-card max-w-3xl p-6 sm:p-8">
+        <p className="text-sm font-semibold tracking-widest text-teal uppercase">Step 1 of 4</p>
+        <h2 className="mt-2 text-3xl font-semibold">Start with data</h2>
+        <p className="mt-2 text-dim">A dashboard is drawn from a small table. Use the sample year of sales, pick another sample, or begin with an empty table.</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <button className="btn btn-solid" onClick={() => addSample(session)}>Use sample data</button>
           <button
@@ -29,6 +41,18 @@ export function DataStage() {
             Start empty
           </button>
         </div>
+        <h3 className="mt-8 text-lg font-semibold">More samples</h3>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-3">
+          {(['traffic', 'cafe', 'energy'] as const).map((k) => (
+            <li key={k}>
+              <button className="choice group h-full" onClick={() => addSample(session, k)}>
+                <Spark values={SAMPLES[k].rows.map((r) => r[1])} />
+                <span className="mt-2 block font-semibold group-hover:text-violet">{SAMPLES[k].name}</span>
+                <span className="block text-sm text-dim">{SAMPLES[k].about}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </section>
     )
 
@@ -56,7 +80,7 @@ export function DataStage() {
           </button>
         </div>
       </div>
-      <div className="relative mt-4 overflow-x-auto border border-line bg-white" role="region" aria-label="Data table" tabIndex={0}>
+      <div className="relative mt-4 overflow-x-auto rounded-2xl border border-line bg-white shadow-sm" role="region" aria-label="Data table" tabIndex={0}>
         <table ref={table} className="w-full border-collapse">
           <thead>
             <tr>

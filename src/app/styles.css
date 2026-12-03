@@ -1,39 +1,134 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
 
+/* Palette "Aurora": ink-violet text on warm light surfaces, a violet-to-teal glow for what is alive. */
 @theme {
-  --color-paper: #f4f5f3;
-  --color-ink: #1d2321;
-  --color-dim: #5a635f;
-  --color-line: #cfd4d0;
+  --color-paper: #f6f4ef;
+  --color-ink: #17142b;
+  --color-dim: #565369; /* AA on paper and on white */
+  --color-hush: #423f56; /* body text that lies on the aurora: AA even where all three lights meet */
+  --color-line: #dcd8ce;
   --color-signal: #b8460a; /* reserved for sync state; AA on paper */
+  --color-night: #141127;
+  --color-violet: #5b3ff0; /* AA with white text, and as text on paper */
+  --color-iris: #7a5cff;
+  --color-teal: #0a736f; /* AA as text on paper */
+  --color-glow: #14c9c0;
+  --color-lime: #c4f26c; /* decoration only, never text */
   --font-sans: ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+
+  --animate-rise: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade: fade 0.35s ease-out both;
+  --animate-drift: drift 22s ease-in-out infinite alternate;
+  --animate-shine: shine 8s linear infinite;
+  --animate-beat: beat 2.4s ease-out infinite;
+  --animate-toast: toast 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-caret: caret 1.1s steps(1, end) infinite;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+  }
+  @keyframes drift {
+    from { transform: translate3d(-4%, -3%, 0) rotate(0deg) scale(1); }
+    to { transform: translate3d(5%, 4%, 0) rotate(8deg) scale(1.12); }
+  }
+  @keyframes shine {
+    to { background-position: 200% center; }
+  }
+  @keyframes beat {
+    0% { box-shadow: 0 0 0 0 rgb(20 201 192 / 0.55); }
+    70%, 100% { box-shadow: 0 0 0 7px rgb(20 201 192 / 0); }
+  }
+  @keyframes caret {
+    50% { opacity: 0.15; }
+  }
+  @keyframes toast {
+    from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  }
 }
 
 @layer base {
   body {
-    @apply bg-paper text-ink font-sans tabular-nums antialiased;
+    @apply text-ink font-sans tabular-nums antialiased;
+    /* Two soft lights behind everything; fixed, so scrolling costs nothing. */
+    background:
+      radial-gradient(55rem 32rem at 8% -8%, rgb(122 92 255 / 0.13), transparent 62%),
+      radial-gradient(48rem 30rem at 100% 0%, rgb(20 201 192 / 0.12), transparent 60%),
+      var(--color-paper);
+    background-attachment: fixed;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+  ::selection {
+    background: rgb(122 92 255 / 0.22);
   }
   :focus-visible {
-    outline: 2px solid var(--color-ink);
+    outline: 2px solid var(--color-violet);
     outline-offset: 2px;
   }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center border border-ink px-4 font-medium;
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-white/80 px-4 font-medium shadow-sm shadow-ink/5 transition duration-200;
+  }
+  .btn:not(:disabled):hover {
+    @apply border-iris bg-white shadow-md shadow-violet/10;
+  }
+  .btn:not(:disabled):active {
+    @apply translate-y-px; /* not a shrink: a pressed button must stay as large as a finger */
   }
   .chip {
-    @apply min-h-11 border border-line bg-white px-3 text-sm;
+    @apply min-h-11 rounded-lg border border-line bg-white px-3 text-sm;
   }
   .choice {
-    @apply min-h-11 w-full border border-ink bg-white px-3 py-2 text-left;
+    @apply min-h-11 w-full rounded-xl border border-line bg-white px-3 py-2 text-left transition hover:border-iris;
   }
   .btn-solid {
-    @apply bg-ink text-paper;
+    @apply border-transparent text-white shadow-lg shadow-violet/25;
+    background: linear-gradient(120deg, var(--color-violet), #4a2fd6 55%, #3a23b8);
+  }
+  .btn-solid:not(:disabled):hover {
+    @apply border-transparent shadow-xl shadow-violet/30;
+    background: linear-gradient(120deg, #6a4ff7, var(--color-violet) 55%, #4329cc);
   }
   .btn:disabled {
-    @apply cursor-not-allowed border-line bg-transparent text-dim;
+    @apply cursor-not-allowed border-line bg-transparent text-dim shadow-none;
+  }
+  /* A card whose edge carries the aurora. */
+  .glow-card {
+    @apply rounded-2xl border-2 border-transparent shadow-xl shadow-violet/10;
+    background:
+      linear-gradient(white, white) padding-box,
+      linear-gradient(120deg, var(--color-iris), var(--color-glow) 60%, var(--color-lime)) border-box;
+  }
+  .panel {
+    @apply rounded-2xl border border-line bg-white/85 shadow-sm shadow-ink/5 backdrop-blur-sm;
+  }
+  /* Large display text only: the teal end is 3:1, enough for big type. */
+  .text-aurora {
+    background: linear-gradient(100deg, var(--color-violet), var(--color-teal) 45%, var(--color-violet) 90%) 0 center / 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Motion is a gift, not a requirement: whoever asks the system for less gets none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important; /* or staggered things would stay invisible until their turn */
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -53,6 +148,13 @@
     forced-color-adjust: none;
     background: Canvas !important;
     color: GrayText !important;
+  }
+  .text-aurora {
+    background: none;
+    color: CanvasText;
+  }
+  .glow-card {
+    border-color: CanvasText;
   }
   [data-swatch] {
     forced-color-adjust: none;
