@@ -26,7 +26,7 @@ Every row of the plan's tables, with the test that checks it or the recorded evi
 | Formula injection | Own parser | unit: formula; security: XSS formulas |
 | Another user's workspace | 128-bit random ids and a membership check on every request | attack: "another workspace's device sees nothing", forged and mismatched cookies |
 | Session theft | HttpOnly, Secure, SameSite=Strict; origin check on sockets and posts; device key that cannot be copied out | attack: cookies, "every write and every socket from another site"; security: no readable cookie |
-| Flooding | Per address: 1500 requests, 30 new workspaces or joins, 300 page views a minute. Per device: 60 at once then 15 a second, 8 sockets. 64 KB messages. Per workspace: 20 devices, 50,000 edits, 20,000 writes a day. All together: 2,000 new workspaces a day | attack: flood, sockets, oversized, workspaces, "one address can only ask so much"; unit: budgets, pairing |
+| Flooding | Per address: 1500 requests, 30 new workspaces or joins, 300 page views a minute. Per device: 60 at once then 15 a second, 8 sockets (a ninth closes the oldest). 64 KB messages. Per workspace: 20 devices, 50,000 edits, 20,000 writes a day. All together: 2,000 new workspaces a day | attack: flood, sockets, oversized, workspaces, "one address can only ask so much"; unit: budgets, pairing |
 | Bad dependency | Five runtime packages, exact versions, lockfile | recorded 30 Nov 2026: `npm audit --omit=dev` finds 0. With build tools: 4 moderate (glob, minimatch, workbox-build, vite-plugin-pwa), used only while building, never sent to the browser |
 | Sensitive data captured | Only fields with `data-field` are captured; there are no passwords in the product | security: "passwords, card numbers and other fields" |
 
@@ -44,7 +44,7 @@ Every row of the plan's tables, with the test that checks it or the recorded evi
 | Deploy drops sockets | Reconnect with random delay | upgrade checks before and after each deploy |
 | Old version after an update | Version in every message; asks before reloading | upgrade checks |
 | Storage full | Said plainly, a copy can be saved, nothing is missing once there is room | security: "a full disk" |
-| All devices lost | Recovery code, used once | security, unit, attack: recovery |
+| All devices lost | Recovery code, used once (if the answer gets lost, the same browser can ask again for ten minutes, nobody else) | security, unit, attack: recovery |
 
 ## Known limits
 
