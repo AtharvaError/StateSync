@@ -22,11 +22,11 @@ export function Toasts() {
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center p-4">
       {t && (
-        <p key={t.id} className="pointer-events-auto flex max-w-full items-center gap-4 bg-ink py-1 pr-1 pl-4 text-paper">
+        <p key={t.id} className="pointer-events-auto flex max-w-full animate-toast items-center gap-4 rounded-2xl bg-night py-1 pr-1 pl-4 text-white shadow-2xl shadow-violet/30 ring-1 ring-white/10">
           <span className="py-2 break-words">{t.text}</span>
           {t.action && (
             <button
-              className="min-h-11 shrink-0 px-3 font-semibold underline underline-offset-4 outline-offset-[-4px] focus-visible:outline-paper"
+              className="min-h-11 shrink-0 px-3 font-semibold underline underline-offset-4 text-lime outline-offset-[-4px] focus-visible:outline-white"
               onClick={() => {
                 t.action!.run()
                 show(null)

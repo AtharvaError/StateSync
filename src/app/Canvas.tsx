@@ -58,7 +58,7 @@ export function Canvas() {
         )}
       </div>
       <div ref={ref} className="relative min-w-0 overflow-x-auto" data-testid="canvas" onClick={(e) => e.target === e.currentTarget && setUi({ selected: null })}>
-        {m.widgets.length === 0 && <p className="border border-dashed border-line p-8 text-center text-dim">No widgets yet. Add bars, a line, a number or a table above.</p>}
+        {m.widgets.length === 0 && <p className="rounded-2xl border-2 border-dashed border-iris/40 bg-white/60 p-10 text-center text-dim">No widgets yet. Add bars, a line, a number or a table above.</p>}
         {width > 0 && m.widgets.length > 0 && (phone ? (
           <ul className="flex flex-col gap-2">
             {m.widgets.map((w) => (
@@ -184,7 +184,7 @@ function Card({ widget: w, model, onKeys, onBlur, drag, resize, place }: CardPro
       ref={card}
       tabIndex={0}
       aria-label={`${w.title || 'Untitled'}, ${kind}${place ? `, column ${place.x + 1}, row ${place.y + 1}, ${place.w} wide, ${place.h} high` : ''}${on ? ', selected' : ''}. Press Enter to edit.`}
-      className={`relative flex h-full scroll-mt-3 flex-col overflow-hidden border bg-white ${on ? 'border-ink outline-2 -outline-offset-2 outline-ink' : 'border-line'}`}
+      className={`relative flex h-full scroll-mt-3 flex-col overflow-hidden rounded-xl border bg-white transition-shadow duration-200 ${on ? 'border-violet shadow-lg shadow-violet/20 outline-2 -outline-offset-2 outline-violet' : 'border-line shadow-sm hover:shadow-md'}`}
       onClick={open}
       onBlur={onBlur}
       onKeyDown={(e) => {
@@ -226,7 +226,7 @@ export function Preview({ model: m, asTable }: { model: Model; asTable: boolean 
             <figure
               key={w.id}
               data-anchor={w.id}
-              className="flex flex-col overflow-hidden border border-line bg-white"
+              className="flex flex-col overflow-hidden rounded-xl border border-line bg-white shadow-sm"
               style={phone ? { height: Math.max(w.type === 'stat' && !asTable ? 120 : 220, w.pos.h * 48) } : { position: 'absolute', left: (w.pos.x * width) / GRID + GAP / 2, top: w.pos.y * ROW + GAP / 2, width: (w.pos.w * width) / GRID - GAP, height: w.pos.h * ROW - GAP }}
             >
               <figcaption className="shrink-0 truncate px-3 pt-2 pb-1 text-sm font-semibold">{w.title || 'Untitled'}</figcaption>

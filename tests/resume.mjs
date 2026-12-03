@@ -142,7 +142,7 @@ try {
   const got = await receipt(P.page)
   assert.deepEqual(await caret(P.page), [titleOf(lineId), 'Quarterly reveue', 14, 14])
   assert.equal(await P.page.locator('main').getAttribute('data-view'), 'design')
-  assert.ok(await P.page.locator(`li[data-anchor="${lineId}"] article`).evaluate((e) => e.className.includes('border-ink')), 'the widget is not selected')
+  assert.ok((await P.page.locator(`li[data-anchor="${lineId}"] article`).getAttribute('aria-label')).includes(', selected.'), 'the widget is not selected') // what a screen reader is told, not a colour
   const said = P.page.getByText(`8 of 8 restored. Fingerprint ${got.ours} on both.`)
   await said.waitFor()
   assert.ok(await said.evaluate((e) => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + 5, r.top + 5) === e || e.contains(document.elementFromPoint(r.left + 5, r.top + 5)) }), 'the result is covered')
