@@ -2,6 +2,8 @@
 
 Problem statement 01SNH-WD-01.
 
+**Status, 4 December 2026.** Phases 0 to 9 are built, and each gate passed. Live at https://statesync-web.statesync-web.workers.dev (tag `live-2026-12-04`). All seven must-haves in 4.2 are built. Of the should-haves, the device list with revoke and the "that device is not connected now" notice are built. The time scrubber and a "what changed while you were away" summary are not: they were first in the cut order. Tested on a Windows laptop and an Android phone. Not tested: a real iPhone and the venue network. What each check covers is in [SECURITY.md](SECURITY.md), and the demo is in [DEMO.md](DEMO.md). Sections below are the plan as written before the build.
+
 Labels used below: **[source]** links to a page that was read or found in search, **[tested]** was run on this machine, **[design]** is a proposal that has not been built yet.
 
 ---
