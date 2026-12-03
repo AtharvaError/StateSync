@@ -24,9 +24,16 @@ export function Side({ resume }: { resume: Resume }) {
   const show = shownPanel(ui, m)
   const widget = m.widgets.find((w) => w.id === ui.selected)
   const [origin, setOrigin] = useState<Element | null>(null)
+  // Where keyboard focus goes when the panel closes. Checked again once it is gone: focus left on the bare page loses a keyboard user's place.
+  const back = useRef<HTMLElement | null>(null)
   useEffect(() => {
     if (show) setOrigin((o) => o ?? document.activeElement)
-    else setOrigin(null)
+    else {
+      setOrigin(null)
+      const to = back.current
+      back.current = null
+      if (to?.isConnected && (document.activeElement === document.body || !document.activeElement?.isConnected)) to.focus()
+    }
   }, [show])
   // Escape closes it from anywhere, except while a field uses Escape to restore its text.
   useEffect(() => {
@@ -37,8 +44,11 @@ export function Side({ resume }: { resume: Resume }) {
   }, [show])
   const closeRef = useRef(() => {})
   closeRef.current = () => {
+    // The element that opened it, unless that is gone or inside the panel itself; then the widget being edited.
+    const usable = (e: Element | null) => (e instanceof HTMLElement && e.isConnected && !e.closest('[data-testid=panel]') ? e : null)
+    back.current = usable(origin) ?? (show === 'widget' && ui.selected ? usable(document.querySelector(`[data-widget="${CSS.escape(ui.selected)}"] article`)) : null)
     setUi({ panel: null })
-    if (origin instanceof HTMLElement && origin.isConnected) origin.focus()
+    back.current?.focus()
   }
   if (!show) return null
   const title = { widget: 'Widget', calc: 'Calculator', devices: 'Devices', conflicts: 'Your decision', drafts: 'Not finished' }[show]
