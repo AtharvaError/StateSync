@@ -180,6 +180,31 @@ const scenes = {
     assert.equal(r.answered, true, 'the newest connection was refused because of old, dead ones')
   },
 
+  'closing a panel whose opener vanished meanwhile keeps the keyboard position': async () => {
+    const { page: p } = await open()
+    await create(p)
+    const k = p.keyboard
+    await p.getByRole('button', { name: 'Continue to design' }).click()
+    await p.getByRole('button', { name: 'Add Bars' }).click()
+    const id = await p.locator('[data-widget]').first().getAttribute('data-widget')
+    const title = p.locator(`[data-field="${id}/title"]`)
+    await title.click()
+    await k.press('End')
+    await k.type(' half')
+    // To another step without leaving the field: the text stays unfinished.
+    await p.evaluate(() => [...document.querySelectorAll('nav button')].find((b) => b.textContent.includes('Data')).click())
+    await p.getByTestId('drafts').focus()
+    await k.press('Enter') // the list of unfinished fields, opened by that button
+    await p.getByRole('button', { name: 'Go there' }).click() // the panel switches to the widget
+    await p.waitForFunction((f) => document.activeElement?.dataset.field === f, `${id}/title`)
+    await k.press('Escape') // gives the half text up, so the button that opened the panel disappears
+    await p.getByTestId('drafts').waitFor({ state: 'detached' })
+    await k.press('Escape') // closes the panel
+    await p.getByTestId('panel').waitFor({ state: 'detached' })
+    await sleep(200)
+    assert.notEqual(await p.evaluate(() => document.activeElement.tagName), 'BODY', 'focus fell on the bare page')
+  },
+
   'the message for a refused action names the right action': async () => {
     const { page } = await open()
     await create(page)
