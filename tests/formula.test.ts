@@ -24,7 +24,7 @@ describe('formulas', () => {
   it.each<[string, number | null]>([
     ['1 + 2 * 3', 7], ['(1 + 2) * 3', 9], ['10 - 4 - 3', 3], ['100 / 10 / 2', 5], ['-2 * -3', 6], ['--5', 5], ['2 - -3', 5], ['.5 + 0.25', 0.75],
     ['sum(Revenue)', 600], ['sum(revenue) - sum(COST)', 510], ['avg(Cost)', 45], ['min(Revenue) + max(Revenue)', 400], ['count(Cost)', 2],
-    ['sum(Revenue - Cost)', 210], ['round(10 / 3, 2)', 3.33], ['round(2.5)', 3], ['sum([Gross profit])', 6], ['sum([sum])', 24], ['sum(5)', 5],
+    ['sum(Revenue - Cost)', 210], ['round(10 / 3, 2)', 3.33], ['round(2.5)', 3], ['sum([Gross profit])', 6], ['sum([sum])', 24],
     ['1 / 0', null], ['0 / 0', null], ['sum(Revenue / 0)', 0], ['avg(Revenue / 0)', null], ['9'.repeat(400), null],
   ])('%s = %s', (s, v) => expect(one(s)).toBe(v))
 
@@ -43,6 +43,7 @@ describe('formulas', () => {
   it.each([
     ['', 'Write a formula'], ['   ', 'Write a formula'], ['1 +', 'ends too early'], ['sum(Revenue', 'ends too early'], ['(1', 'ends too early'], ['1 2', 'operator is missing'], ['sum', 'no error'],
     ['Profit', 'no column called “Profit”'], ['foo(1)', 'no function called “foo”'], ['sum()', 'cannot stand here'], ['* 2', 'cannot stand here'], ['1 $ 2', 'not something'], ['sum(1,2)', '“)” is missing'],
+    ['sum(5)', 'works on a column, for example sum(Revenue)'], ['avg(sum(Revenue))', 'given a single number'], ['count(1 + 2)', 'given a single number'],
     ['round(1, 9)', '0 to 6'], ['round(1, Revenue)', '0 to 6'], ['[Revenue', 'not something'], ['a = 1', 'not something'], ['"x"', 'not something'],
   ])('explains what is wrong with %s', (s, why) => expect(error(s)).toContain(why))
 

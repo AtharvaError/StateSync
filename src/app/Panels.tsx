@@ -155,21 +155,26 @@ function Choice({ name, label, checked, pick, swatch }: { name: string; label: s
   )
 }
 
-const SHOWN = 24
+/** What a column can be summed up with, in the words people use. */
+const CALCS = [['sum', 'Total'], ['avg', 'Average'], ['min', 'Lowest'], ['max', 'Highest'], ['count', 'Count']] as const
 
 function Calculator({ model: m }: { model: Model }) {
   const session = useSession()
   const { calc, selected } = useUi()
   const r = calc.input.trim() ? evaluate(calc.input, m.table) : null
-  // A whole column: the short line is kept with the moment (at most 80 characters), the values row by row only shown.
-  const rows = r?.ok && r.kind === 'rows' ? r.values : null
-  const filled = rows?.filter((x): x is number => x !== null) ?? []
-  const average = filled.length ? filled.reduce((a, b) => a + b, 0) / filled.length : null
-  const out = !r ? '' : !r.ok ? r.error : r.kind === 'one' ? exact(r.value) : `${r.values.length} values · total ${exact(headline(r))} · average ${exact(average)}`
+  // A whole column is not one answer. Instead of guessing a calculation, it asks for one.
+  const column = r?.ok === true && r.kind === 'rows' ? r.values.length : null
+  const out = !r ? '' : !r.ok ? r.error : r.kind === 'one' ? exact(r.value) : ''
   const widget = m.widgets.find((w) => w.id === selected)
   const keep = () => {
-    if (r?.ok) setUi({ calc: { input: '', tape: [...calc.tape, { src: calc.input.trim(), out }].slice(-20) } })
+    if (r?.ok && column === null) setUi({ calc: { input: '', tape: [...calc.tape, { src: calc.input.trim(), out }].slice(-20) } })
   }
+  const write = (text: string) => {
+    setUi({ calc: { ...calc, input: text.slice(0, 500) } })
+    document.querySelector<HTMLElement>('[data-field="calc"]')?.focus()
+  }
+  // On a whole column the calculation wraps it; otherwise it is typed in where the input ends.
+  const apply = (f: string) => write(column !== null ? `${f}(${calc.input.trim()})` : `${calc.input}${f}(`)
   const use = (src: string) => {
     if (widget) act(() => session.edit(widget.id, 'formula', src))
     else setUi({ selected: addWidget(session, m, 'stat', src), panel: 'widget' })
@@ -195,30 +200,29 @@ function Calculator({ model: m }: { model: Model }) {
         />
       </label>
       <p className="min-h-6 break-words" aria-live="polite" data-testid="calc-out">
-        {r && (r.ok ? <strong>= {out}</strong> : <span className="text-sm text-dim">{out}</span>)}
+        {r && r.ok && column === null && <strong>= {out}</strong>}
+        {column !== null && <span className="font-medium">That is a whole column of {column} {column === 1 ? 'value' : 'values'}, not one answer. Choose a calculation below: Total, Average, Lowest, Highest or Count.</span>}
+        {r && !r.ok && <span className="font-medium"><span aria-hidden="true" className="mr-1.5 font-bold text-teal">!</span>{out}</span>}
       </p>
-      {rows && (
-        <ul className="-mt-2 grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-3 gap-y-1 text-sm" aria-label="Values by row" data-testid="calc-rows">
-          {rows.slice(0, SHOWN).map((v, i) => (
-            <li key={i} className="flex justify-between gap-2 border-b border-line py-0.5">
-              <span className="truncate text-dim">{m.rows[i]?.label || `Row ${i + 1}`}</span>
-              <span className="font-semibold tabular-nums">{v === null ? '–' : exact(v)}</span>
-            </li>
-          ))}
-          {rows.length > SHOWN && <li className="py-0.5 text-dim">and {rows.length - SHOWN} more</li>}
-        </ul>
-      )}
       <div className="flex flex-wrap gap-2">
-        <button className="btn" disabled={!r?.ok} onClick={keep}>Keep result</button>
+        <button className="btn" disabled={!r?.ok || column !== null} onClick={keep}>Keep result</button>
         <button className="btn" disabled={!r?.ok} onClick={() => use(calc.input.trim())}>{widget ? 'Use in widget' : 'Make a widget'}</button>
       </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Columns">
-        {m.columns.map((c) => (
-          <button key={c.key} className="chip" onClick={() => {
-            setUi({ calc: { ...calc, input: `${calc.input}${quote(c.name)}`.slice(0, 500) } })
-            document.querySelector<HTMLElement>('[data-field="calc"]')?.focus()
-          }}>{c.name}</button>
-        ))}
+      <div>
+        <p id="calc-fns" className="mb-1.5 text-sm font-semibold">Calculations</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-labelledby="calc-fns">
+          {CALCS.map(([f, name]) => (
+            <button key={f} className={`chip ${column !== null ? 'border-violet ring-1 ring-violet' : ''}`} onClick={() => apply(f)}>{name}</button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p id="calc-cols" className="mb-1.5 text-sm font-semibold">Columns</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-labelledby="calc-cols">
+          {m.columns.map((c) => (
+            <button key={c.key} className="chip" onClick={() => write(`${calc.input}${quote(c.name)}`)}>{c.name}</button>
+          ))}
+        </div>
       </div>
       {calc.tape.length > 0 && (
         <div>

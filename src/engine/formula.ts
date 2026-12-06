@@ -125,7 +125,9 @@ export function evaluate(src: string, columns: Column[]): Result {
       const agg = aggregates.get(f)
       if (!agg) throw new Bad(`There is no function called “${name}”. Use ${FUNCTIONS.join(', ')}.`)
       expect(')')
-      return { rows: false, v: agg(present(arg.rows ? arg.v : [arg.v])) }
+      // Adding up one number gives that number back, which looks like an answer and is not one.
+      if (!arg.rows) throw new Bad(`${f}() works on a column, for example ${f}(${columns[0] ? quote(columns[0].name) : 'Revenue'}). Here it was given a single number.`)
+      return { rows: false, v: agg(present(arg.v)) }
     }
     const result = sum()
     if (at < list.length) {

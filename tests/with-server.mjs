@@ -13,8 +13,9 @@ for (let i = 0; i < 80 && !up; i++) {
   await new Promise((r) => setTimeout(r, 500))
   up = (await fetch(`${base}/api/health`).catch(() => null))?.ok === true
 }
-const r = up ? spawnSync(process.execPath, [process.argv[2], base, ...process.argv.slice(3)], { stdio: 'inherit', timeout: 300_000 }) : { status: 2 }
+const r = up ? spawnSync(process.execPath, [process.argv[2], base, ...process.argv.slice(3)], { stdio: 'inherit', timeout: Number(process.env.LIMIT_MS ?? 300_000) }) : { status: 2 }
 if (!up) console.log('server did not start')
+if (r.error?.code === 'ETIMEDOUT') console.log('stopped: over the time limit (set LIMIT_MS to allow more)')
 spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'])
 await new Promise((x) => setTimeout(x, 500))
 fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 })
