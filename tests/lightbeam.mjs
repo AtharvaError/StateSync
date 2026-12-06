@@ -143,7 +143,7 @@ async function saveFile(p, name) {
 async function openFile(p, file) {
   await panel(p, 'Devices')
   await p.getByRole('button', { name: 'Receive by Light Beam' }).click()
-  await p.locator('input[type=file]').setInputFiles(file)
+  await p.getByLabel('Open a file').setInputFiles(file) // by name: the Data step has a file input of its own
 }
 /** Films every code on that screen, as a camera would see it: dim, tilted, noisy. */
 async function filmCodes(page) {

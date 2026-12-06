@@ -12,6 +12,16 @@ const saved = () => p.getByTestId('saved').filter({ hasText: 'All changes synced
 const file = (name, text) => p.getByLabel('Upload a CSV file').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) })
 const labels = () => p.locator('[data-field$="/label"]').evaluateAll((e) => e.map((x) => x.value))
 const heads = () => p.getByRole('region', { name: 'Data table' }).locator('thead input').evaluateAll((e) => e.map((x) => x.value))
+/** Edits are saved one after another, so the table fills in over a moment, longer over a real network. */
+const until = async (read, want) => {
+  let got
+  for (let i = 0; i < 40; i++) {
+    got = await read()
+    if (JSON.stringify(got) === JSON.stringify(want)) return
+    await p.waitForTimeout(250)
+  }
+  assert.deepEqual(got, want)
+}
 let failed = 0
 try {
   await p.goto(BASE)
@@ -19,28 +29,28 @@ try {
   await file('shop.csv', '﻿Product,Sold,"Price, $"\r\nMugs,"1,250",$12\r\nCaps,830,15\r\nBags,410,oops\r\n')
   await p.getByRole('region', { name: 'Data table' }).waitFor()
   await saved()
-  assert.deepEqual(await labels(), ['Mugs', 'Caps', 'Bags'])
-  assert.deepEqual(await heads(), ['Sold', 'Price, $'])
-  assert.equal(await p.locator('[data-field="app/name"]').inputValue(), 'shop')
+  await until(labels, ['Mugs', 'Caps', 'Bags'])
+  await until(heads, ['Sold', 'Price, $'])
+  await until(() => p.locator('[data-field="app/name"]').inputValue(), 'shop')
   assert.equal(await p.getByText('1 cell was not a number and left empty.').count(), 1, 'the bad cell was not mentioned')
-  assert.equal(await p.locator(`[data-field$="/a"]`).first().inputValue(), '1250')
+  await until(() => p.locator(`[data-field$="/a"]`).first().inputValue(), '1250')
 
   // Over the existing table, then back.
   await file('week.csv', 'Day;Visits\nMon;5\nTue;7\n')
   await saved()
-  assert.deepEqual(await labels(), ['Mon', 'Tue'])
-  assert.deepEqual(await heads(), ['Visits'])
+  await until(labels, ['Mon', 'Tue'])
+  await until(heads, ['Visits'])
   await p.getByRole('button', { name: 'Undo' }).last().click()
   await saved()
-  assert.deepEqual(await labels(), ['Mugs', 'Caps', 'Bags'])
-  assert.deepEqual(await heads(), ['Sold', 'Price, $'])
+  await until(labels, ['Mugs', 'Caps', 'Bags'])
+  await until(heads, ['Sold', 'Price, $'])
 
   // Not a table, and not CSV: nothing changes, and it says why.
   await file('notes.csv', 'just some words')
   await p.getByText(/Nothing was loaded/).waitFor()
   await p.getByLabel('Upload a CSV file').setInputFiles({ name: 'book.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK') })
   await p.getByText(/Save the sheet as CSV first/).waitFor()
-  assert.deepEqual(await labels(), ['Mugs', 'Caps', 'Bags'])
+  await until(labels, ['Mugs', 'Caps', 'Bags'])
   console.log('ok   a CSV file becomes the table, replaces it, is undone, and bad files change nothing')
 } catch (e) {
   failed++
