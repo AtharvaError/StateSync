@@ -8,10 +8,10 @@
     "dev": "vite build && wrangler dev --port 8787",
     "test": "vitest run",
     "deploy": "npm run test && npm run build && wrangler deploy",
-    "test:engine": "vitest run && node tests/sim.ts 10000 && node tests/mutate.mjs && node tests/crash.mjs",
-    "test:sync": "npm run build && node tests/sync.mjs && node tests/with-server.mjs tests/attack.mjs",
-    "test:studio": "npm run build && node tests/with-server.mjs tests/studio.mjs",
-    "test:resume": "npm run build && node tests/with-server.mjs tests/resume.mjs"
+    "test:engine": "vitest run && node tests/tools/sim.ts 10000 && node tests/tools/mutate.mjs && node tests/e2e/crash.mjs",
+    "test:sync": "npm run build && node tests/e2e/sync.mjs && node tests/tools/with-server.mjs tests/e2e/attack.mjs",
+    "test:studio": "npm run build && node tests/tools/with-server.mjs tests/e2e/studio.mjs",
+    "test:resume": "npm run build && node tests/tools/with-server.mjs tests/e2e/resume.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.0",

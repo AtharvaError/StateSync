@@ -105,9 +105,9 @@ const Footer = () => (
         <h2 id="f-project" className="font-mono text-xs tracking-[0.2em] text-white uppercase">Project</h2>
         <ul className="mt-3">
           <li><a className={link} href={REPO}>Source code on GitHub</a></li>
-          <li><a className={link} href={`${REPO}/blob/main/SECURITY.md`}>Security record</a></li>
-          <li><a className={link} href={`${REPO}/blob/main/DEMO.md`}>Demo script</a></li>
-          <li><a className={link} href={`${REPO}/blob/main/BLUEPRINT.md`}>Blueprint</a></li>
+          <li><a className={link} href={`${REPO}/blob/main/docs/SECURITY.md`}>Security record</a></li>
+          <li><a className={link} href={`${REPO}/blob/main/docs/DEMO.md`}>Demo script</a></li>
+          <li><a className={link} href={`${REPO}/blob/main/docs/BLUEPRINT.md`}>Blueprint</a></li>
         </ul>
       </nav>
       <div>
