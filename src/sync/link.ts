@@ -1,4 +1,5 @@
 // Carries requests to the server: WebSocket first, plain HTTP when sockets are blocked, patience when offline.
+import { api } from './identity.ts'
 import { VERSION, type Reply, type Request } from './protocol.ts'
 
 export type LinkState = 'connecting' | 'live' | 'http' | 'offline' | 'signed-out'
@@ -111,7 +112,7 @@ export class Link {
     this.drop()
     let ws: WebSocket
     try {
-      ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/live`)
+      ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}${api('/api/live')}`)
     } catch {
       void this.poll(true)
       return
@@ -180,7 +181,7 @@ export class Link {
     this.waiting = ++this.n
     const n = this.n
     try {
-      const res = await fetch('/api/sync', {
+      const res = await fetch(api('/api/sync'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ v: VERSION, n, ...this.hooks.ask() } satisfies Request),

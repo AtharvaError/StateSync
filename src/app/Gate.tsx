@@ -66,7 +66,7 @@ export function Gate({ children }: { children: ReactNode }) {
         <h1 className="text-3xl font-semibold">Join a workspace</h1>
         <p className="mt-3 text-lg text-dim">
           {me && me !== 'loading'
-            ? 'This device already belongs to a workspace. Joining replaces it here, and edits that were not sent yet will not move over.'
+            ? 'This browser already has a workspace. Joining adds this one next to it; each keeps its own data, and you can switch between them with the logo.'
             : 'This device will see and edit the same dashboard, and can continue from where the other one stopped.'}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">

@@ -7,6 +7,8 @@ const ok = (n) => console.log('ok  ', n)
 const post = (path, body, { cookie, origin = BASE, raw } = {}) =>
   fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(origin ? { Origin: origin } : {}), ...(cookie ? { Cookie: cookie } : {}) }, body: raw ?? JSON.stringify(body ?? {}) })
 const cookieOf = (res) => res.headers.get('set-cookie').split(';')[0]
+/** The secret, from a cookie of either form: `ss_<ws>=<device>.<secret>`, or the older `ss=<ws>.<device>.<secret>`. */
+const secretOf = (cookie) => cookie.split('=')[1].split('.').at(-1)
 const ask = (ops = [], rev = 0, n = 1) => ({ v: 2, n, rev, ops })
 const sync = async (cookie, ops, rev) => (await post('/api/sync', ask(ops, rev), { cookie })).json()
 const socket = (path, headers) =>
@@ -27,7 +29,7 @@ const created = await post('/api/workspace')
 const A = { ...(await created.json()), cookie: cookieOf(created) }
 const flags = created.headers.get('set-cookie')
 for (const f of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/api']) assert.ok(flags.includes(f), `cookie lacks ${f}`)
-assert.ok(!JSON.stringify({ ...A, cookie: '' }).includes(A.cookie.split('.')[2]), 'the secret is in the response body')
+assert.ok(!JSON.stringify({ ...A, cookie: '' }).includes(secretOf(A.cookie)), 'the secret is in the response body')
 ok('cookie is locked down and the secret never reaches scripts')
 
 for (const p of ['/api/workspace', '/api/join', '/api/invite', '/api/sync', '/api/publish', '/api/name', '/api/key', '/api/deliver', '/api/recovery', '/api/recover', '/api/erase'])
@@ -35,7 +37,7 @@ for (const p of ['/api/workspace', '/api/join', '/api/invite', '/api/sync', '/ap
 assert.equal(await socket('/api/live', { Cookie: A.cookie, Origin: 'https://evil.example' }), null)
 ok('every write and every socket from another site is refused')
 
-for (const cookie of [undefined, 'ss=', 'ss=a.b.c', `ss=${A.ws}.${A.device}.${'0'.repeat(32)}`, `ss=${'0'.repeat(32)}.${A.device}.${A.cookie.split('.')[2]}`, `ss=${A.ws}.${A.device}.../../x`]) {
+for (const cookie of [undefined, 'ss=', 'ss=a.b.c', `ss=${A.ws}.${A.device}.${'0'.repeat(32)}`, `ss=${'0'.repeat(32)}.${A.device}.${secretOf(A.cookie)}`, `ss=${A.ws}.${A.device}.../../x`]) {
   assert.equal((await post('/api/sync', ask(), { cookie })).status, 401)
   const me = await fetch(`${BASE}/api/me`, { headers: cookie ? { Cookie: cookie } : {} })
   assert.ok(me.status === 401 || (await me.text()) === 'null', 'a stranger was told who someone is')
@@ -46,13 +48,31 @@ ok('missing, forged and mismatched cookies are refused on every path')
 // Identity headers are set by the Worker. A client must not be able to supply its own.
 const other = await post('/api/workspace')
 const X = { ...(await other.json()), cookie: cookieOf(other) }
-const spoof = await socket('/api/live', { Cookie: X.cookie, Origin: BASE, 'x-device': A.device, 'x-secret': A.cookie.split('.')[2] })
+const spoof = await socket('/api/live', { Cookie: X.cookie, Origin: BASE, 'x-device': A.device, 'x-secret': secretOf(A.cookie) })
 await sync(A.cookie, [set(A.device, 1, 'private to A')])
 spoof.send(JSON.stringify(ask()))
 assert.ok(!(await next(spoof)).includes('private to A'), 'identity headers could be spoofed')
 spoof.close()
 assert.equal((await sync(X.cookie, [])).head, 0)
 ok("another workspace's device sees nothing, even with spoofed headers")
+
+// One browser, several workspaces: one cookie each, and a request names its workspace.
+assert.ok(A.cookie.startsWith(`ss_${A.ws}=`), `the cookie is not named after its workspace: ${A.cookie.split('=')[0]}`)
+const named = (path, ws) => `${path}?ws=${ws}`
+const head = async (cookie, ws) => (await post(named('/api/sync', ws), ask(), { cookie })).status
+const both = `${A.cookie}; ${X.cookie}`
+assert.equal(await head(both, A.ws), 200)
+assert.equal(await head(both, X.ws), 200)
+assert.equal((await (await fetch(`${BASE}${named('/api/me', X.ws)}`, { headers: { Cookie: both } })).json()).ws, X.ws, 'a request for X was answered as another workspace')
+for (const [cookie, ws] of [[A.cookie, X.ws], [`ss_${X.ws}=${A.device}.${secretOf(A.cookie)}`, X.ws], [A.cookie, '../x'], [A.cookie, '0'.repeat(32)], [A.cookie, A.ws.toUpperCase()]])
+  assert.equal(await head(cookie, ws), 401, `${cookie.split('=')[0]} for ${ws}`)
+assert.equal(await socket(named('/api/live', X.ws), { Cookie: A.cookie, Origin: BASE }), null)
+// The single cookie of earlier versions still opens its own workspace, and only that one.
+const legacy = `ss=${A.ws}.${A.device}.${secretOf(A.cookie)}`
+assert.equal(await head(legacy, A.ws), 200)
+assert.equal(await head(legacy, X.ws), 401)
+assert.equal((await post('/api/sync', ask(), { cookie: legacy })).status, 200)
+ok("each workspace has its own cookie; one workspace's cookie, renamed or not, opens no other")
 
 assert.equal((await sync(X.cookie, [set(A.device, 2, 'forged')])).refused, 'not-yours')
 assert.equal((await sync(A.cookie, [])).head, 1)
@@ -199,7 +219,7 @@ ok('nobody but an owner can delete a workspace')
   for (const junk of [null, {}, [], 'x', 5, { do: 'start' }, { do: 'start', id: 'x', rev: 1 }, { do: 'start', id: idOf(1), rev: 0 }, { do: 'start', id: idOf(1), rev: 1.5 }, { do: 'start', id: idOf(1), rev: '1' }, { do: 'step', id: idOf(1), step: 0 }, { do: 'step', id: idOf(1), step: 5 }, { do: 'step', id: idOf(1), step: '1' }, { do: 'delete', id: idOf(1) }, { do: 'start', id: [idOf(1)], rev: 1 }])
     assert.equal((await pub(X.cookie, junk)).status, 400, JSON.stringify(junk))
   assert.equal((await post('/api/publish', null, { cookie: X.cookie, raw: 'x'.repeat(70_000) })).status, 400)
-  for (const cookie of [undefined, `ss=${X.ws}.${X.device}.${'0'.repeat(32)}`, `ss=${X.ws}.${A.device}.${A.cookie.split('.')[2]}`])
+  for (const cookie of [undefined, `ss=${X.ws}.${X.device}.${'0'.repeat(32)}`, `ss=${X.ws}.${A.device}.${secretOf(A.cookie)}`])
     for (const c of [{ do: 'start', id: idOf(1), rev: 8 }, { do: 'step', id: idOf(1), step: 1 }, { do: 'cancel', id: idOf(1) }, { do: 'unpublish' }]) assert.equal((await pub(cookie, c)).status, 401)
   // B was revoked above, and never belonged to X.
   assert.equal((await pub(B.cookie, { do: 'start', id: idOf(1), rev: 1 })).status, 403)
@@ -214,7 +234,7 @@ ok('nobody but an owner can delete a workspace')
   const url = `${BASE}/api/page/${done.page.id}`
   const seen = await (await fetch(url)).text()
   assert.equal(JSON.parse(seen).dashboard.name, 'Public')
-  for (const s of [X.ws, X.device, X.cookie.split('.')[2], idOf(1)]) assert.ok(!seen.includes(s), 'the public page gives away something internal')
+  for (const s of [X.ws, X.device, secretOf(X.cookie), idOf(1)]) assert.ok(!seen.includes(s), 'the public page gives away something internal')
   assert.notEqual(done.page.id, X.ws, 'the address is the workspace id')
   for (const m of ['POST', 'PUT', 'DELETE', 'PATCH']) assert.equal((await fetch(url, { method: m, headers: { Origin: BASE } })).status, 405, m)
   for (const p of [X.ws, X.device, idOf(7)]) assert.equal((await fetch(`${BASE}/api/page/${p}`)).status, 404)

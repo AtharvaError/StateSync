@@ -1,4 +1,4 @@
-// Which workspace this browser belongs to, and how it proves it.
+// Which workspaces this browser belongs to, and how it proves it.
 // Normally by a cookie that scripts cannot read. But browsers write cookies to disk late (Chrome: up to 30 s), so a crash can
 // lose one. A signing key in IndexedDB, written at once and impossible to copy out, then earns a new cookie.
 import { openDB, type DBSchema } from 'idb'
@@ -6,9 +6,17 @@ import { deviceName } from './device.ts'
 import { fromB64, type BeamKeys, type Keyring } from './parcel.ts'
 import { pairCode, type Me } from './protocol.ts'
 
+// Per workspace: `me:<ws>`, `keys:<ws>`, `beam:<ws>`; and `active`, the one this browser opens. Versions that knew only one kept `me`, `keys`, `beam`.
 interface Schema extends DBSchema {
-  self: { key: 'me' | 'keys' | 'beam'; value: Me | CryptoKeyPair | Keyring }
+  self: { key: string; value: Me | CryptoKeyPair | Keyring | string }
 }
+/** At most this many workspaces in one browser: each is one more cookie on every request. */
+export const MAX_WORKSPACES = 10
+
+/** The workspace this tab works in. Every request names it, because the browser may hold a cookie for several. */
+let current = ''
+export const setWorkspace = (ws: string) => void (current = ws)
+export const api = (path: string) => (current ? `${path}${path.includes('?') ? '&' : '?'}ws=${current}` : path)
 const KEY = 'ss-me' // where older versions kept it
 const ALG = { name: 'ECDSA', namedCurve: 'P-256' } as const
 const SIGN = { name: 'ECDSA', hash: 'SHA-256' } as const
@@ -26,10 +34,27 @@ function fromOlderVersion(): Me | null {
   }
 }
 
-async function load(): Promise<{ me: Me | null; keys: CryptoKeyPair | null }> {
+/** Moves what a version that knew only one workspace kept into that workspace's own place. Safe to run every time. */
+async function migrate(db: Awaited<ReturnType<typeof open>>) {
+  const me = await db.get('self', 'me')
+  if (!isMe(me)) return
+  const tx = db.transaction('self', 'readwrite', { durability: 'strict' })
+  const [keys, beam] = [await tx.store.get('keys'), await tx.store.get('beam')]
+  await tx.store.put(me, `me:${me.ws}`)
+  if (keys) await tx.store.put(keys, `keys:${me.ws}`)
+  if (beam && (beam as Keyring).ws === me.ws) await tx.store.put(beam, `beam:${me.ws}`)
+  if (!(await tx.store.get('active'))) await tx.store.put(me.ws, 'active')
+  for (const k of ['me', 'keys', 'beam']) await tx.store.delete(k)
+  await tx.done
+}
+
+/** One workspace's identity: the one asked for, or the one this browser opens. */
+async function load(ws?: string): Promise<{ me: Me | null; keys: CryptoKeyPair | null }> {
   try {
     const db = await open()
-    const [me, keys] = [await db.get('self', 'me'), await db.get('self', 'keys')]
+    await migrate(db)
+    ws ??= ((await db.get('self', 'active')) as string | undefined) ?? ''
+    const [me, keys] = [await db.get('self', `me:${ws}`), await db.get('self', `keys:${ws}`)]
     db.close()
     return { me: isMe(me) ? me : null, keys: (keys as CryptoKeyPair | undefined) ?? null }
   } catch {
@@ -41,9 +66,10 @@ async function load(): Promise<{ me: Me | null; keys: CryptoKeyPair | null }> {
 async function keep(me: Me, keys: CryptoKeyPair | null): Promise<Me> {
   const db = await open()
   const tx = db.transaction('self', 'readwrite', { durability: 'strict' })
-  await tx.store.put(me, 'me')
-  if (keys) await tx.store.put(keys, 'keys')
-  else await tx.store.delete('keys') // never keep another device's key
+  await tx.store.put(me, `me:${me.ws}`)
+  if (keys) await tx.store.put(keys, `keys:${me.ws}`)
+  else await tx.store.delete(`keys:${me.ws}`) // never keep another device's key
+  await tx.store.put(me.ws, 'active')
   await tx.done
   db.close()
   void navigator.storage?.persist?.()
@@ -68,7 +94,7 @@ const within = (ms: number) => (e: unknown) => {
   throw e instanceof DOMException ? new TypeError(`no answer within ${ms} ms`) : e
 }
 async function post(path: string, body?: object): Promise<Response> {
-  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(15_000) }).catch(within(15_000))
+  const res = await fetch(api(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(15_000) }).catch(within(15_000))
   if (res.ok) return res
   if (res.status === 410) throw new Answer(410, path === '/api/recover' ? 'That recovery code was already used, or a newer one was made.' : 'That invite was already used or is older than a minute. Make a new one.')
   if (res.status === 429) throw new Answer(429, 'Too many attempts. Wait a minute and try again.')
@@ -76,10 +102,36 @@ async function post(path: string, body?: object): Promise<Response> {
   throw new Answer(res.status, `The server did not accept that (${res.status}).`)
 }
 
+/** Every workspace this browser belongs to. */
+export async function workspaces(): Promise<Me[]> {
+  try {
+    const db = await open()
+    await migrate(db)
+    const keys = (await db.getAllKeys('self')).filter((k) => String(k).startsWith('me:'))
+    const all = (await Promise.all(keys.map((k) => db.get('self', k)))).filter(isMe)
+    db.close()
+    return all
+  } catch {
+    return []
+  }
+}
+/** The workspace this browser opens from now on. */
+export async function switchTo(ws: string): Promise<void> {
+  const db = await open()
+  await db.put('self', ws, 'active')
+  db.close()
+}
+
 /** Works out who this browser is. Any of the places may have been cleared, or lost in a crash. */
 export async function whoAmI(): Promise<Me | null> {
   const local = (await load()).me
   if (local) return local
+  // The one it opened last is gone, but it belongs to others.
+  const other = (await workspaces())[0]
+  if (other) {
+    await switchTo(other.ws)
+    return other
+  }
   const older = fromOlderVersion()
   if (older) return keep(older, null)
   const res = await fetch('/api/me', { cache: 'no-store', signal: AbortSignal.timeout(8_000) })
@@ -104,12 +156,14 @@ export async function erase(me: Me): Promise<void> {
       throw e
     }
   }
-  localStorage.setItem(ERASE, me.ws)
+  localStorage.setItem(ERASE, [...new Set([...erasing(), me.ws])].join(' '))
   localStorage.removeItem(KEY)
   const db = await open()
-  await db.clear('self')
+  for (const k of [`me:${me.ws}`, `keys:${me.ws}`, `beam:${me.ws}`]) await db.delete('self', k)
+  if ((await db.get('self', 'active')) === me.ws) await db.delete('self', 'active')
   db.close()
 }
+const erasing = () => (localStorage.getItem(ERASE) ?? '').split(' ').filter((ws) => /^[0-9a-f]{32}$/.test(ws))
 let unsure = false
 const ERASE = 'ss-erase'
 /**
@@ -117,17 +171,21 @@ const ERASE = 'ss-erase'
  * Remembered until it has worked, because another tab may still hold something open.
  */
 export async function finishErase(): Promise<void> {
-  const ws = localStorage.getItem(ERASE)
-  if (!ws) return
-  sessionStorage.removeItem(`ss-moment-${ws}`)
-  localStorage.removeItem(`ss-dismissed-${ws}`)
-  const gone = await Promise.all([`ss-${ws}`, `ss-moment-${ws}`].map((name) => new Promise<boolean>((done) => {
-    const q = indexedDB.deleteDatabase(name)
-    q.onsuccess = () => done(true)
-    // "Blocked" is not "failed": the deletion goes on as soon as the other tab lets go. If this page closes first, the mark stays and the next start tries again.
-    q.onerror = () => done(false)
-  })))
-  if (gone.every(Boolean)) localStorage.removeItem(ERASE)
+  const left: string[] = []
+  for (const ws of erasing()) {
+    sessionStorage.removeItem(`ss-moment-${ws}`)
+    localStorage.removeItem(`ss-dismissed-${ws}`)
+    localStorage.removeItem(`ss-label-${ws}`)
+    const gone = await Promise.all([`ss-${ws}`, `ss-moment-${ws}`].map((name) => new Promise<boolean>((done) => {
+      const q = indexedDB.deleteDatabase(name)
+      q.onsuccess = () => done(true)
+      // "Blocked" is not "failed": the deletion goes on as soon as the other tab lets go. If this page closes first, the mark stays and the next start tries again.
+      q.onerror = () => done(false)
+    })))
+    if (!gone.every(Boolean)) left.push(ws)
+  }
+  if (left.length) localStorage.setItem(ERASE, left.join(' '))
+  else localStorage.removeItem(ERASE)
 }
 let recovering: { code: string; claim: string; keys: CryptoKeyPair } | null = null
 /** The code works once. So if the answer is lost, the same browser asks again, and only it can: it alone knows the claim. */
@@ -144,7 +202,7 @@ export async function recover(ws: string, code: string): Promise<Me> {
 export const makeRecovery = async () => (await (await post('/api/recovery')).json()) as { ws: string; code: string }
 /** The number this device shows while it waits to be let in. */
 export async function myPairCode(me: Me): Promise<string> {
-  const { keys } = await load()
+  const { keys } = await load(me.ws)
   return pairCode(me.ws, me.device, keys ? await publicPart(keys) : '')
 }
 export const join = (ws: string, token: string) => enter('/api/join', { ws, token })
@@ -152,7 +210,7 @@ export const join = (ws: string, token: string) => enter('/api/join', { ws, toke
 /** Devices from before there were keys get one while their cookie still works. Safe to call on every start. */
 export async function ensureKey(me: Me): Promise<void> {
   try {
-    const now = await load()
+    const now = await load(me.ws)
     if (now.me?.device !== me.device || now.keys) return
     const keys = await newKeys()
     await post('/api/key', { key: await publicPart(keys) })
@@ -167,7 +225,7 @@ const KEYS_KEPT = 4 // a device that was offline for long may still use an older
 export async function keyring(ws: string): Promise<Keyring | null> {
   try {
     const db = await open()
-    const r = (await db.get('self', 'beam')) as Keyring | undefined
+    const r = (await db.get('self', `beam:${ws}`)) as Keyring | undefined
     db.close()
     return r?.ws === ws ? r : null
   } catch {
@@ -180,11 +238,11 @@ export async function keepKeyring(ws: string, b: BeamKeys): Promise<void> {
   const key = await crypto.subtle.importKey('raw', fromB64(b.key), 'AES-GCM', false, ['encrypt', 'decrypt'])
   const keys = [{ id: b.id, key }, ...(old?.keys ?? []).filter((k) => k.id !== b.id)].slice(0, KEYS_KEPT)
   const db = await open()
-  await db.put('self', { ws, tag: b.tag, keys, devices: Object.fromEntries(b.devices.map((d) => [d.id, d.key])) }, 'beam')
+  await db.put('self', { ws, tag: b.tag, keys, devices: Object.fromEntries(b.devices.map((d) => [d.id, d.key])) }, `beam:${ws}`)
   db.close()
 }
 export const signingKey = async (me: Me) => {
-  const { me: owner, keys } = await load()
+  const { me: owner, keys } = await load(me.ws)
   return owner?.device === me.device ? (keys?.privateKey ?? null) : null
 }
 
@@ -194,7 +252,7 @@ export const rename = (name: string) => post('/api/name', { name }).catch(() => 
 /** Throws when it could not be asked. The cookie is gone. Prove with the key that this is still the same device, and get a new one. */
 export async function renew(me: Me): Promise<boolean> {
   try {
-    const { keys, me: owner } = await load()
+    const { keys, me: owner } = await load(me.ws)
     if (!keys || owner?.device !== me.device) return false
     const who = { ws: me.ws, device: me.device }
     const { nonce } = (await (await post('/api/challenge', who)).json()) as { nonce: string }

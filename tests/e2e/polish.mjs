@@ -219,7 +219,7 @@ try {
     await o.page.getByRole('button', { name: way === 'join' ? 'Add my device' : 'Make a recovery code' }).click()
     const link = way === 'join' ? await o.page.getByTestId('invite').getAttribute('data-link') : await o.page.getByTestId('recovery').innerText()
     const d = await open()
-    await d.page.route('**/api/me', async (r) => { const answer = await r.fetch(); await new Promise((x) => setTimeout(x, 2500)); await r.fulfill({ response: answer }).catch(() => {}) })
+    await d.page.route('**/api/me*', async (r) => { const answer = await r.fetch(); await new Promise((x) => setTimeout(x, 2500)); await r.fulfill({ response: answer }).catch(() => {}) })
     await d.page.goto(link)
     await d.page.getByRole('button', { name: way === 'join' ? 'Join' : 'Recover', exact: true }).click()
     const there = way === 'join' ? d.page.getByTestId('code').filter({ hasText: /[0-9]/ }) : d.page.getByRole('navigation', { name: 'Steps' })

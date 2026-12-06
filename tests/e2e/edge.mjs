@@ -67,7 +67,7 @@ const scenes = {
     await sleep(1500)
     await ctx.clearCookies()
     let cut = true
-    await page.route('**/api/challenge', (r) => (cut ? r.abort() : r.continue()))
+    await page.route('**/api/challenge*', (r) => (cut ? r.abort() : r.continue()))
     await page.reload()
     await page.getByRole('navigation', { name: 'Steps' }).waitFor()
     await sleep(6000)
@@ -82,7 +82,7 @@ const scenes = {
     await sleep(1500)
     await ctx.clearCookies()
     let busy = true
-    await page.route('**/api/challenge', (r) => (busy ? r.fulfill({ status: 429, body: '{}' }) : r.continue()))
+    await page.route('**/api/challenge*', (r) => (busy ? r.fulfill({ status: 429, body: '{}' }) : r.continue()))
     await page.reload()
     await page.getByRole('navigation', { name: 'Steps' }).waitFor()
     await sleep(4000)
@@ -91,14 +91,14 @@ const scenes = {
   },
 
   'a page that hangs does not keep the start page away': async () => {
-    const { page } = await open((p) => p.route('**/api/me', () => {}))
+    const { page } = await open((p) => p.route('**/api/me*', () => {}))
     await page.getByRole('button', { name: 'Create a workspace' }).waitFor({ timeout: 15_000 })
     await create(page)
   },
 
   'a request that hangs gives the button back': async () => {
     // Before the page is opened: switched on while it loads, the interception sometimes does not work.
-    const { page } = await open((p) => p.route('**/api/workspace', () => {}))
+    const { page } = await open((p) => p.route('**/api/workspace*', () => {}))
     const b = page.getByRole('button', { name: 'Create a workspace' })
     await b.click()
     await page.getByRole('alert').waitFor({ timeout: 30_000 })
@@ -114,7 +114,7 @@ const scenes = {
     await page.getByRole('button', { name: 'Delete this workspace' }).click()
     await page.getByLabel('Type DELETE to confirm').fill('DELETE')
     let n = 0
-    await page.route('**/api/erase', async (r) => {
+    await page.route('**/api/erase*', async (r) => {
       if (n++) return r.continue()
       await r.fetch() // done on the server
       await r.abort() // but the answer never arrives
@@ -133,7 +133,7 @@ const scenes = {
     await page.getByRole('button', { name: 'Make a recovery code' }).click()
     const link = await page.getByTestId('recovery').innerText()
     let n = 0
-    const N = await open((p) => p.route('**/api/recover', async (r) => {
+    const N = await open((p) => p.route('**/api/recover*', async (r) => {
       if (n++ >= 3) return r.continue() // more than the page tries by itself
       await r.fetch()
       await r.abort()
@@ -149,11 +149,11 @@ const scenes = {
     const { page } = await open()
     await create(page)
     await devices(page)
-    const token = page.waitForResponse('**/api/invite').then((r) => r.json())
+    const token = page.waitForResponse('**/api/invite*').then((r) => r.json())
     await page.getByRole('button', { name: 'Invite someone else' }).click()
     const { ws, token: t } = await token
     let cut = true
-    const N = await open((p) => p.route('**/api/join', (r) => (cut ? r.abort() : r.continue())), `${BASE}/#${ws}.${t}`)
+    const N = await open((p) => p.route('**/api/join*', (r) => (cut ? r.abort() : r.continue())), `${BASE}/#${ws}.${t}`)
     await N.page.getByRole('button', { name: 'Join', exact: true }).click()
     await N.page.getByRole('alert').waitFor()
     cut = false
@@ -209,7 +209,7 @@ const scenes = {
     const { page } = await open()
     await create(page)
     await devices(page)
-    await page.route('**/api/recovery', (r) => r.fulfill({ status: 403, body: '{}' }))
+    await page.route('**/api/recovery*', (r) => r.fulfill({ status: 403, body: '{}' }))
     await page.getByRole('button', { name: 'Make a recovery code' }).click()
     await sleep(700)
     assert.equal(await page.getByText('Only the owner can invite devices').count(), 0, 'asked for a recovery code, told about inviting')

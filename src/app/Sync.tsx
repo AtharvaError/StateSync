@@ -41,7 +41,7 @@ export function Sync() {
         <h1 className="text-2xl font-semibold">Join a workspace</h1>
         <p className="mt-2 max-w-prose text-dim">
           {me && me !== 'loading'
-            ? 'This device already belongs to a workspace. Joining replaces it here, and edits that were not sent yet will not move over.'
+            ? 'This browser already has a workspace. Joining adds this one next to it; each keeps its own data, and you can switch between them with the logo.'
             : 'This device will be able to see and edit everything in the workspace.'}
         </p>
         <div className="mt-4 flex gap-3">

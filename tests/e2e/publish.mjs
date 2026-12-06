@@ -143,7 +143,7 @@ async function cut(page, which, when) {
   let hit
   const done = new Promise((r) => (hit = r))
   const gone = new Set()
-  await page.route('**/api/publish', async (route) => {
+  await page.route('**/api/publish*', async (route) => {
     const c = JSON.parse(route.request().postData() ?? '{}')
     if ((c.do === 'start' ? 0 : c.step) !== which || gone.has(which)) return route.continue().catch(() => {})
     if (when === 'after') await route.fetch().catch(() => {})
@@ -304,7 +304,7 @@ try {
     await rename(L.page, 'Bad network')
     let dropped = 0
     const count = new Map()
-    await L.page.route('**/api/publish', async (route) => {
+    await L.page.route('**/api/publish*', async (route) => {
       const key = route.request().postData()
       const c = JSON.parse(key)
       const n = (count.get(key) ?? 0) + 1
@@ -320,7 +320,7 @@ try {
     await L.page.getByTestId('published').and(L.page.locator(`[data-version="${version}"]`)).waitFor()
     assert.ok(dropped >= 4, `only ${dropped} dropped`)
     assert.deepEqual([(await world()).version, (await world()).dashboard.name], [version, 'Bad network'])
-    await L.page.unroute('**/api/publish')
+    await L.page.unroute('**/api/publish*')
     ok(`${dropped} answers and requests lost on the way: one version`)
   }
 
@@ -329,7 +329,7 @@ try {
     await L.page.getByTestId('published').waitFor()
     await rename(L.page, `Swallowed ${which}`)
     let swallowed = 0
-    await L.page.route('**/api/publish', async (route) => {
+    await L.page.route('**/api/publish*', async (route) => {
       const c = JSON.parse(route.request().postData())
       if ((c.do === 'start' ? 0 : c.step) === which && !swallowed++) return // neither sent nor refused: silence
       return route.continue()
@@ -341,7 +341,7 @@ try {
     assert.equal(swallowed >= 1, true)
     assert.equal(await L.page.getByText('No answer from the server').count(), 0, 'it gave up and then published')
     console.log(`     request ${which} swallowed: published after ${((Date.now() - t) / 1000).toFixed(1)} s`)
-    await L.page.unroute('**/api/publish')
+    await L.page.unroute('**/api/publish*')
   }
   ok('a request that is never answered costs seconds, not the publish')
 
@@ -524,7 +524,7 @@ try {
     await rename(L.page, 'Late answer')
     await until('phone sees it', async () => (await field(P.page, 'app/name').inputValue()) === 'Late answer')
     let late
-    await P.page.route('**/api/publish', async (route) => {
+    await P.page.route('**/api/publish*', async (route) => {
       const c = JSON.parse(route.request().postData())
       if (c.step !== LAST_STEP) return route.continue()
       const answer = await route.fetch()
@@ -541,12 +541,12 @@ try {
       window.lied = 0
       new MutationObserver(() => document.querySelector('[data-testid=published]') && window.lied++).observe(document.body, { subtree: true, childList: true })
     })
-    const arrived = P.page.waitForResponse('**/api/publish')
+    const arrived = P.page.waitForResponse('**/api/publish*')
     await late()
     await arrived
     await sleep(800)
     assert.equal(await P.page.evaluate(() => window.lied), 0, 'a late answer made the phone believe the page is still up')
-    await P.page.unroute('**/api/publish')
+    await P.page.unroute('**/api/publish*')
     await L.page.getByRole('main').getByRole('button', { name: 'Publish', exact: true }).click()
     await until('up again', async () => (await world())?.version === version + 1)
     version++

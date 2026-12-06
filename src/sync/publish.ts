@@ -1,5 +1,6 @@
 // Carries a publish forward, one step at a time. The server's ledger decides what is done; this only asks for the next step.
 // It can be killed at any moment, on any device, and picked up by another.
+import { api } from './identity.ts'
 import { STEPS, type Action, type PublishCommand, type Publishing } from './protocol.ts'
 import type { Session } from './session.ts'
 
@@ -18,7 +19,7 @@ const TRIES = 4
 export class Refused extends Error {}
 
 async function command(session: Session, c: PublishCommand): Promise<Publishing> {
-  const res = await fetch('/api/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c), signal: AbortSignal.timeout(ANSWER_MS) })
+  const res = await fetch(api('/api/publish'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c), signal: AbortSignal.timeout(ANSWER_MS) })
   if (res.status === 403) throw new Refused('This device may not publish.')
   if (res.status === 401) throw new Refused('This device is signed out.')
   if (!res.ok) throw new Error(`The server answered ${res.status}.`)

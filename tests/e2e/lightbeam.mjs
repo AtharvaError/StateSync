@@ -198,7 +198,7 @@ try {
   const G = await device({ viewport: { width: 1280, height: 720 } })
   await join(G, await invite(L.page, 'Invite someone else'))
   const bars = await L.page.locator('[data-widget]').first().getAttribute('data-widget')
-  const keysOf = (p) => p.evaluate(() => new Promise((r) => { const q = indexedDB.open('ss-identity'); q.onsuccess = () => { const g = q.result.transaction('self').objectStore('self').get('beam'); g.onsuccess = () => r(g.result ? { ids: g.result.keys.map((k) => k.id), out: g.result.keys.some((k) => k.key.extractable), n: Object.keys(g.result.devices).length } : null) } }))
+  const keysOf = (p) => p.evaluate(() => new Promise((r) => { const q = indexedDB.open('ss-identity'); q.onsuccess = () => { const st = q.result.transaction('self').objectStore('self'); const all = st.getAllKeys(); all.onsuccess = () => { const k = all.result.find((x) => String(x).startsWith('beam:')); if (!k) return r(null); const g = st.get(k); g.onsuccess = () => r(g.result ? { ids: g.result.keys.map((k) => k.id), out: g.result.keys.some((k) => k.key.extractable), n: Object.keys(g.result.devices).length } : null) } } }))
   await until('keys arrive', async () => (await keysOf(L.page))?.n === 2 && (await keysOf(P.page))?.n === 2)
   const [kl, kp, kg] = [await keysOf(L.page), await keysOf(P.page), await keysOf(G.page)]
   assert.deepEqual([kl.ids, kl.out], [kp.ids, false])
@@ -365,7 +365,7 @@ try {
     await write(L.page, 'app/name', 'Honest name')
     const f = await saveFile(L.page, 'evil')
     const was = await serverLog(P.page)
-    await P.page.route('**/api/deliver', async (route) => {
+    await P.page.route('**/api/deliver*', async (route) => {
       const b = JSON.parse(route.request().postData())
       await route.continue({ postData: JSON.stringify({ ...b, body: b.body.replace('Honest name', 'Evil name!!') }) })
     })
@@ -377,7 +377,7 @@ try {
     await P.page.getByText('were not accepted (signature)').waitFor()
     assert.deepEqual(await serverLog(P.page), was)
     assert.equal(await field(P.page, 'app/name').inputValue(), 'Second trip')
-    await P.page.unroute('**/api/deliver')
+    await P.page.unroute('**/api/deliver*')
     await L.ctx.setOffline(false)
     await synced(L.page)
     await until('honest name', async () => (await field(P.page, 'app/name').inputValue()) === 'Honest name')
@@ -391,7 +391,7 @@ try {
     await write(L.page, 'app/name', 'Bad luck')
     const f = await saveFile(L.page, 'luck')
     let n = 0
-    await P.page.route('**/api/deliver', async (route) => {
+    await P.page.route('**/api/deliver*', async (route) => {
       if (++n === 1) return route.abort()
       if (n === 2) return route.fulfill({ status: 503, body: '{}' })
       if (n === 3) return void (await route.fetch(), await route.abort()) // done, but the answer is lost
@@ -405,7 +405,7 @@ try {
     await until('guest', async () => (await field(G.page, 'app/name').inputValue()) === 'On top of bad luck')
     assert.equal(await P.page.getByRole('button', { name: /to decide/ }).count(), 0, 'the own edit overtook the carried one')
     assert.ok(n >= 3)
-    await P.page.unroute('**/api/deliver')
+    await P.page.unroute('**/api/deliver*')
     await L.ctx.setOffline(false)
     await synced(L.page)
     const log = await serverLog(L.page)

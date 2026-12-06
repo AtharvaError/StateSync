@@ -2,6 +2,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { State } from '../engine/state'
 import { chaosOn, crash, getFaults, leaveChaos, onChaos, setFault, trueFetch, type Fault } from '../sync/chaos'
+import { api } from '../sync/identity'
 import { VERSION, type Reply } from '../sync/protocol'
 import type { Session } from '../sync/session'
 import { loadDemo, useSession } from './model'
@@ -20,7 +21,7 @@ const SWITCHES: [Fault, string][] = [
 async function examine(s: Session): Promise<string> {
   const log: Reply['entries'] = []
   for (;;) {
-    const res = await trueFetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: VERSION, n: 1, rev: log.length, ops: [] }) })
+    const res = await trueFetch(api('/api/sync'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: VERSION, n: 1, rev: log.length, ops: [] }) })
     if (!res.ok) return `The server answered ${res.status}.`
     const r = (await res.json()) as Reply
     if (r.refused === 'slow') {

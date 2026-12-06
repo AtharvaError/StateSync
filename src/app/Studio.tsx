@@ -12,7 +12,7 @@ import { useResume } from './resume'
 import { AwayCard, ReceiptBar, ResumeCard } from './ResumeCard'
 import { useAway } from './away'
 import { useStatus } from './status'
-import { Logo } from './Logo'
+import { Workspaces } from './Workspaces'
 import { TextField } from './TextField'
 import { toast, Toasts } from './Toast'
 import { setUi, useUi, type Stage } from './ui'
@@ -62,7 +62,7 @@ export function Studio() {
   return (
     <div className={`mx-auto max-w-7xl px-4 ${shownPanel(ui, m) ? 'pb-[66dvh] lg:pb-24' : 'pb-24'}`}>
       <header data-anchor="app" className="panel mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4">
-        <Logo className="size-9 shrink-0 rounded-[0.6rem] shadow-md shadow-violet/25" />
+        <Workspaces />
         <div className="min-w-0 flex-1 basis-52">
           <h1 className="sr-only">{m.name || 'Untitled dashboard'}</h1>
           <TextField entity="app" field="name" label="Dashboard name" hideLabel max={120} placeholder="Name this dashboard" bare className="-ml-3 text-xl font-semibold" />

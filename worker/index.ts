@@ -21,16 +21,36 @@ const isKey = (k: unknown): k is string => typeof k === 'string' && /^[A-Za-z0-9
 const nameOf = (n: unknown) => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40) : '')
 const isSig = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9_-]{86}$/.test(s)
 
-/** Who is calling: workspace, device and that device's secret, from a cookie scripts cannot read. */
-function caller(request: Request) {
+/**
+ * Who is calling: workspace, device and that device's secret, from cookies scripts cannot read.
+ * One browser can belong to several workspaces, one cookie each (`ss_<ws>`); a request names its workspace with `?ws=`.
+ * The single `ss` cookie of earlier versions still counts, for the workspace it names.
+ */
+function caller(request: Request, url: URL) {
   const cookie = request.headers.get('Cookie') ?? ''
-  const [ws, device, secret] = (/(?:^|;\s*)ss=([^;]+)/.exec(cookie)?.[1] ?? '').split('.')
-  return ws && device && secret && HEX32.test(ws) && HEX32.test(device) && HEX32.test(secret) ? { ws, device, secret } : null
+  const valid = (ws: string, device?: string, secret?: string) => (device && secret && HEX32.test(ws) && HEX32.test(device) && HEX32.test(secret) ? { ws, device, secret } : null)
+  const legacy = () => {
+    const [ws = '', device, secret] = (/(?:^|;\s*)ss=([^;]+)/.exec(cookie)?.[1] ?? '').split('.')
+    return valid(ws, device, secret)
+  }
+  const want = url.searchParams.get('ws')
+  if (want === null) {
+    // Older pages, and a browser that lost track of its workspaces: the first one it has a cookie for.
+    const first = /(?:^|;\s*)ss_([0-9a-f]{32})=([0-9a-f]{32})\.([0-9a-f]{32})(?:;|$)/.exec(cookie)
+    return legacy() ?? (first ? valid(first[1]!, first[2], first[3]) : null)
+  }
+  if (!HEX32.test(want)) return null
+  const own = new RegExp(`(?:^|;\\s*)ss_${want}=([^;]+)`).exec(cookie)?.[1]
+  if (own) {
+    const [device, secret] = own.split('.')
+    return valid(want, device, secret)
+  }
+  const old = legacy()
+  return old?.ws === want ? old : null
 }
+const cookieOf = (ws: string, value: string, age = 34560000) => `ss_${ws}=${value}; Path=/api; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`
 const signIn = (body: object, ws: string, device: string, secret: string) =>
-  Response.json(body, {
-    headers: { 'Set-Cookie': `ss=${ws}.${device}.${secret}; Path=/api; Max-Age=34560000; HttpOnly; Secure; SameSite=Strict`, 'Cache-Control': 'no-store' },
-  })
+  Response.json(body, { headers: { 'Set-Cookie': cookieOf(ws, `${device}.${secret}`), 'Cache-Control': 'no-store' } })
 
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url)
@@ -102,7 +122,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     return found ? Response.json(found, { headers: { 'Cache-Control': 'no-store' } }) : no(404, 'nothing is published here')
   }
 
-  const c = caller(request)
+  const c = caller(request, url)
   const known = ['GET /api/me', 'POST /api/invite', 'POST /api/sync', 'POST /api/key', 'POST /api/publish', 'POST /api/name', 'POST /api/deliver', 'POST /api/recovery', 'POST /api/erase', 'GET /api/live'].includes(`${request.method} ${url.pathname}`)
   if (!known) return no(['/api/health', '/api/ws', '/api/me', '/api/live', '/api/workspace', '/api/join', '/api/invite', '/api/sync', '/api/key', '/api/publish', '/api/name', '/api/deliver', '/api/recovery', '/api/erase', '/api/recover', '/api/challenge', '/api/renew'].includes(url.pathname) ? 405 : 404, 'not found')
   // A first visit is not an error.
@@ -119,7 +139,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     const own = ((await readJson(request)) as { own?: unknown } | null)?.own === true
     return (await home.invite(c.device, c.secret, token, own)) ? Response.json({ ws: c.ws, token }, { headers: { 'Cache-Control': 'no-store' } }) : no(403, 'only an owner can invite')
   }
-  if (url.pathname === '/api/erase') return (await home.erase(c.device, c.secret)) ? Response.json({ ok: true }, { headers: { 'Set-Cookie': 'ss=; Path=/api; Max-Age=0; HttpOnly; Secure; SameSite=Strict' } }) : no(403, 'only an owner can')
+  if (url.pathname === '/api/erase') {
+    if (!(await home.erase(c.device, c.secret))) return no(403, 'only an owner can')
+    // Forget this workspace's cookie, and the old single one if that was it. Other workspaces' cookies stay.
+    const headers = new Headers({ 'Cache-Control': 'no-store' })
+    headers.append('Set-Cookie', cookieOf(c.ws, '', 0))
+    if (/(?:^|;\s*)ss=([0-9a-f]{32})\./.exec(request.headers.get('Cookie') ?? '')?.[1] === c.ws) headers.append('Set-Cookie', 'ss=; Path=/api; Max-Age=0; HttpOnly; Secure; SameSite=Strict')
+    return Response.json({ ok: true }, { headers })
+  }
   if (url.pathname === '/api/recovery') {
     const code = random(16)
     return (await home.makeRecovery(c.device, c.secret, code)) ? Response.json({ ws: c.ws, code }, { headers: { 'Cache-Control': 'no-store' } }) : no(403, 'only an owner can')

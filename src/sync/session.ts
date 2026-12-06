@@ -4,7 +4,7 @@ import type { Role, Value } from '../engine/op.ts'
 import { Replica, type Draft, type Entry, type Look, type Saved } from '../engine/replica.ts'
 import { Fenced, Store, type Carried } from '../engine/store.ts'
 import { deviceName } from './device.ts'
-import { ensureKey, keepKeyring, keyring, rename, renew, signingKey } from './identity.ts'
+import { api, ensureKey, keepKeyring, keyring, rename, renew, setWorkspace, signingKey } from './identity.ts'
 import { Link, type LinkState } from './link.ts'
 import { parseMoment, type Lane, type Moment } from './moment.ts'
 import { open, seal, type Opened, type Sealed } from './parcel.ts'
@@ -82,6 +82,7 @@ export class Session {
 
   constructor(me: Me) {
     this.me = me
+    setWorkspace(me.ws) // from now on this tab's requests are for this workspace
     this.name = `ss-${me.ws}`
     this.channel = new BroadcastChannel(this.name)
     this.channel.onmessage = (e: MessageEvent<Message>) => void this.hear(e.data)
@@ -199,7 +200,7 @@ export class Session {
         if (!p || this.store !== store || access === 'revoked' || (link !== 'live' && link !== 'http')) return
         let answer: Delivered | null = null
         try {
-          const res = await fetch('/api/deliver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: p.body, sig: p.sig }), signal: AbortSignal.timeout(15_000) })
+          const res = await fetch(api('/api/deliver'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: p.body, sig: p.sig }), signal: AbortSignal.timeout(15_000) })
           // 400 and 413 will not get better by trying again. Everything else might.
           answer = res.ok ? ((await res.json()) as Delivered) : res.status === 400 || res.status === 413 ? { done: false, refused: 'malformed' } : null
         } catch {

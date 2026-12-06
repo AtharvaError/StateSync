@@ -282,7 +282,8 @@ try {
     assert.equal((await (await post('/api/sync', { v: 2, n: 1, rev: r.head, ops }, cookie)).json()).head, (k + 1) * 50)
   }
   const G = await browser.newContext()
-  await G.addCookies([{ name: 'ss', value: cookie.slice(3), url: `${BASE}/api`, httpOnly: true, secure: true, sameSite: 'Strict' }])
+  const [cookieName, cookieValue] = [cookie.slice(0, cookie.indexOf('=')), cookie.slice(cookie.indexOf('=') + 1)] // ss_<ws>=<device>.<secret>
+  await G.addCookies([{ name: cookieName, value: cookieValue, url: `${BASE}/api`, httpOnly: true, secure: true, sameSite: 'Strict' }])
   const g = await tab(G)
   for (let i = 0; i < 100 && (await read(g)).rev < 650; i++) await sleep(100)
   assert.equal((await read(g)).rev, 650)
