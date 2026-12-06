@@ -117,7 +117,7 @@ const Footer = () => (
     </div>
     <div className="border-t border-white/10">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-4 py-4 text-sm">
-        <p>© 2026 StateSync. Built for SNH’26 Web Dev, problem statement 01.</p>
+        <p>© 2026 StateSync. Built for SNH’26.</p>
         <a className={link} href="#top">Back to top <span aria-hidden="true" className="ml-1.5">↑</span></a>
       </div>
     </div>
