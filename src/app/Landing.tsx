@@ -83,12 +83,11 @@ export function Landing({ busy, error, onCreate }: { busy: boolean; error: strin
   )
 }
 
-const REPO = 'https://github.com/AtharvaError/WEB-Hack'
 const link = 'inline-flex min-h-11 items-center text-mist transition-colors hover:text-white'
 
 const Footer = () => (
   <footer className="on-dark deep-space rounded-t-[2.5rem] text-mist">
-    <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-16 pb-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.4fr]">
+    <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-16 pb-10 md:grid-cols-[1.4fr_1fr_1.4fr]">
       <div>
         <p><Wordmark light /></p>
         <p className="mt-4 max-w-xs">The website that resumes itself. Crash it, cut the network, switch devices: your moment waits where you left it.</p>
@@ -99,15 +98,6 @@ const Footer = () => (
           <li><a className={link} href="#diff">The difference</a></li>
           <li><a className={link} href="#how">How it works</a></li>
           <li><a className={link} href="#top">Create a workspace</a></li>
-        </ul>
-      </nav>
-      <nav aria-labelledby="f-project">
-        <h2 id="f-project" className="font-mono text-xs tracking-[0.2em] text-white uppercase">Project</h2>
-        <ul className="mt-3">
-          <li><a className={link} href={REPO}>Source code on GitHub</a></li>
-          <li><a className={link} href={`${REPO}/blob/main/docs/SECURITY.md`}>Security record</a></li>
-          <li><a className={link} href={`${REPO}/blob/main/docs/DEMO.md`}>Demo script</a></li>
-          <li><a className={link} href={`${REPO}/blob/main/docs/BLUEPRINT.md`}>Blueprint</a></li>
         </ul>
       </nav>
       <div>
