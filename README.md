@@ -13,6 +13,7 @@
 - **Conflicts shown, never dropped:** when two devices change the same thing, both versions are kept and you choose.
 - **While you were away:** on coming back, a card lists what the other devices changed meanwhile.
 - **Your own data:** upload a CSV file, or start from one of seven sample tables.
+- **Several workspaces:** the logo opens your workspaces; switch between them or start a new one, and each opens where you left it.
 
 ## Project layout
 
