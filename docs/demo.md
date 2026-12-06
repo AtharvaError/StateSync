@@ -54,7 +54,7 @@ Live: https://statesync-web.statesync-web.workers.dev
 - **Is animated QR new?** No. Moving signed, mergeable application state with it is what we built.
 - **Isn't the server a single point of failure?** For agreement, yes. Editing, crash recovery and Light Beam work without it.
 - **How do you know nothing is lost?** 10,000 random schedules with an independent checker, real browsers killed at every step, and hundreds of deliberate breakages of our own code to see whether the tests notice.
-- **How is it secured?** `SECURITY.md` lists every risk with its test.
+- **How is it secured?** `security.md` lists every risk with its test.
 - **What can it not do?** A laptop that is offline **and** switched off keeps its edits until it is back. A new device needs the internet once. The server can read the content. It restores state the app declares, not arbitrary JavaScript. It has not been tested on a real iPhone.
 
 ## Do not say
