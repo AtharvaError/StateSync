@@ -38,7 +38,7 @@ function num(text: string): number | '' | null {
   return p.ok ? (p.value as number | '') : null
 }
 
-/** First column: labels. Next columns: numbers, up to four. A first row that is not all numbers is the header. */
+/** First column: labels. Next columns: numbers, as many as the workspace allows (COLUMNS). A first row that is not all numbers is the header. */
 export function parseTable(text: string): Table {
   const all = cells(text)
   if (!all.length) throw new Error('That file is empty.')

@@ -45,6 +45,17 @@ try {
   await until(labels, ['Mugs', 'Caps', 'Bags'])
   await until(heads, ['Sold', 'Price, $'])
 
+  // More than four columns: the table, the server and a reload all keep the sixth.
+  await file('wide.csv', 'Day,A,B,C,D,E,F\nMon,1,2,3,4,5,6\n')
+  await saved()
+  await until(heads, ['A', 'B', 'C', 'D', 'E', 'F'])
+  await p.reload()
+  await until(() => p.locator('[data-field$="/f"]').first().inputValue().catch(() => ''), '6')
+  // The Undo toast is gone after a reload, so the table is put back by another upload.
+  await file('shop2.csv', 'Product,Sold,"Price, $"\nMugs,1250,12\nCaps,830,15\nBags,410,\n')
+  await saved()
+  await until(heads, ['Sold', 'Price, $'])
+
   // Not a table, and not CSV: nothing changes, and it says why.
   await file('notes.csv', 'just some words')
   await p.getByText(/Nothing was loaded/).waitFor()

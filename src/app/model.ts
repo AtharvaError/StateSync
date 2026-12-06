@@ -205,7 +205,8 @@ export function loadDemo(s: Session) {
   const old = read(s)
   for (const w of old.widgets) set(w.id, 'alive', false)
   for (const r of old.rows) if (!/^r:0-(0\d|1[01])$/.test(r.id)) set(r.id, 'alive', false)
-  if (old.columns.some((c) => c.key === 'd')) set('app', 'col-d', '')
+  // Only the sample's own columns stay; any added since are taken away again.
+  for (const c of old.columns) if ((COLUMNS as readonly string[]).indexOf(c.key) >= SAMPLES.sales.columns.length) set('app', `col-${c.key}`, '')
   set('app', 'name', 'Yearly sales')
   addSample(s)
   for (const t of ['bar', 'stat', 'line'] as const) addWidget(s, read(s), t)

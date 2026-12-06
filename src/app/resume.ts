@@ -1,7 +1,7 @@
 // Recording the moment, and rebuilding it. The check afterwards reads the real screen, not the data it was built from.
 import { openDB } from 'idb'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { STAGES } from '../engine/op'
+import { COLUMNS, STAGES } from '../engine/op'
 import { deviceName } from '../sync/device'
 import { STEPS } from '../sync/protocol'
 import { FACETS, facets, fingerprint, isEmpty, parseMoment, signature, trim, type Facet, type Lane, type Moment } from '../sync/moment'
@@ -183,7 +183,7 @@ export function fieldName(session: Session, m: Model, key: string): string {
   if (key === 'calc') return 'the calculator'
   const [entity = '', field = ''] = key.split('/')
   const title = String(session.get(entity, entity.startsWith('w:') ? 'title' : 'label') || '')
-  if (entity === 'app') return field === 'name' ? 'the dashboard name' : `the name of column ${'abcd'.indexOf(field.slice(4)) + 1}`
+  if (entity === 'app') return field === 'name' ? 'the dashboard name' : `the name of column ${(COLUMNS as readonly string[]).indexOf(field.slice(4)) + 1}`
   const column = m.columns.find((c) => c.key === field)?.name
   if (entity.startsWith('r:')) return `${column ?? FIELD[field] ?? field} in row ${title ? `“${title}”` : 'without a label'}`
   return `${FIELD[field] ?? field} of ${title ? `“${title}”` : 'an untitled widget'}`

@@ -1,7 +1,7 @@
 // What opens beside the dashboard: widget settings, calculator, devices, and decisions about conflicts.
 import { useEffect, useRef, useState } from 'react'
 import { evaluate, FUNCTIONS, quote } from '../engine/formula'
-import { validValue, type Role, type Value } from '../engine/op'
+import { COLUMNS, validValue, type Role, type Value } from '../engine/op'
 import type { Conflict } from '../engine/state'
 import { erase, invite, makeRecovery } from '../sync/identity'
 import { INVITE_MS } from '../sync/protocol'
@@ -538,7 +538,7 @@ function Held({ thing, show }: { thing: (c: Pick<Conflict, 'entity' | 'field'>) 
           const fresh = key === h.entity
           const part = (f: string) => ops.find((o) => o.field === f)?.value
           const what = fresh ? `New ${h.entity.startsWith('w:') ? 'widget' : 'row'} “${String(part('title') ?? part('label') ?? 'untitled')}”` : `${thing(h)}, ${FIELD[h.field] ?? h.field}`
-          const value = fresh ? ops.filter((o) => o.field === 'formula' || 'abcd'.includes(o.field)).map((o) => show(o, o.value)).join(', ') : show(h, h.value)
+          const value = fresh ? ops.filter((o) => o.field === 'formula' || (COLUMNS as readonly string[]).includes(o.field)).map((o) => show(o, o.value)).join(', ') : show(h, h.value)
           const decide = (accept: boolean) => act(async () => {
             for (const o of ops) await session.review(o.id, accept)
           })

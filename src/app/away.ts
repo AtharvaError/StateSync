@@ -1,6 +1,6 @@
 // "While you were away": what other devices changed between this device leaving and coming back.
 import { useEffect, useState } from 'react'
-import type { Value } from '../engine/op'
+import { COLUMNS, type Value } from '../engine/op'
 import type { State } from '../engine/state'
 import type { Session } from '../sync/session'
 import { COLORS, nameOf, TYPES, type Model } from './model'
@@ -56,6 +56,7 @@ export function describe(session: Session, m: Model, changes: Change[]): Group[]
   })
 }
 
+const number = (key: string) => (COLUMNS as readonly string[]).indexOf(key) + 1
 const show = (v: Value) => (typeof v === 'number' ? v.toLocaleString() : v === '' ? 'empty' : `“${String(v)}”`)
 
 function edit(c: Change, m: Model, title: string): string {
@@ -63,11 +64,11 @@ function edit(c: Change, m: Model, title: string): string {
   if (c.entity === 'app') {
     if (c.field === 'name') return `renamed the dashboard to ${show(c.value)}`
     if (c.field === 'stage') return `moved the work on to ${String(c.value)[0]!.toUpperCase()}${String(c.value).slice(1)}`
-    return `renamed column ${'abcd'.indexOf(c.field.slice(4)) + 1} to ${show(c.value)}`
+    return `renamed column ${number(c.field.slice(4))} to ${show(c.value)}`
   }
   if (c.entity.startsWith('r:')) {
     if (c.field === 'label') return `renamed a row to ${show(c.value)}`
-    const column = m.columns.find((x) => x.key === c.field)?.name ?? `column ${'abcd'.indexOf(c.field) + 1}`
+    const column = m.columns.find((x) => x.key === c.field)?.name ?? `column ${number(c.field)}`
     return `set ${column} in row ${it} to ${show(c.value)}`
   }
   if (c.field === 'title') return `renamed a widget to ${show(c.value)}`
