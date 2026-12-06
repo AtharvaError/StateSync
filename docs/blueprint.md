@@ -282,16 +282,6 @@ tests/        random schedules and Playwright multi-device
 5. **2:45** Publish, kill at step 2, resume on the other device, one page published.
 6. **3:15** Hand a judge the chaos panel.
 7. **3:45** Close: "Other apps save your data. We save your moment."
-
-**Backup:** second laptop logged in, phone hotspot, recorded video, seeded workspace with one-click reset.
-
-### Likely judge questions
-
-- **Why not Yjs?** It silently discards one of two concurrent edits to the same field (49.4% of the time it was the later one in our test), and cannot enforce permissions per edit.
-- **Isn't the server a single point of failure?** For convergence, yes. Editing, crash recovery and Light Beam all work without it.
-- **Does it scale?** One Durable Object per workspace, so load spreads by workspace. One very busy workspace is the ceiling.
-- **What can't it do?** Read out the list in section 8. Candour there is worth marks.
-
 ## 11b. Agreed fallbacks
 
 | Area | Main choice | Fallback | Switch when |
