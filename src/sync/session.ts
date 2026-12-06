@@ -76,6 +76,8 @@ export class Session {
   private release: (() => void) | null = null
   private watchdog = 0
   private closed = false
+  /** How much of the log this device had kept from before, when this tab first opened it. Null in a tab that does not lead. */
+  openedRev: number | null = null
   private blank = true // a tab that does not lead needs a new picture from the one that does
 
   constructor(me: Me) {
@@ -322,6 +324,7 @@ export class Session {
     if (this.closed) return store.close()
     this.store = store
     this.replica = store.replica
+    this.openedRev ??= store.replica.state.rev
     this.blank = false
     this.leading = true
     this.acked = 0
