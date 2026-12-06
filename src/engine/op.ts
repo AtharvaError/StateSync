@@ -45,7 +45,7 @@ const widgetFields = new Map<string, (v: unknown) => boolean>([
   ['formula', text(500)],
 ])
 const cell = (v: unknown) => v === '' || (typeof v === 'number' && Math.abs(v) <= 1e12) // also false for NaN and the infinities
-export const COLUMNS = ['a', 'b', 'c', 'd'] as const
+export const COLUMNS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'] as const
 const rowFields = new Map<string, (v: unknown) => boolean>([
   ['alive', (v) => typeof v === 'boolean'],
   ['label', text(60)],

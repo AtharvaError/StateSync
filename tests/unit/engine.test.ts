@@ -261,7 +261,7 @@ describe('data rows', () => {
   })
   it('labels and column names are limited, and unknown fields refused', () => {
     put(set('A', 'r:1', 'alive', true))
-    const tries: [string, string, Value, string][] = [['r:1', 'label', 'Jan', 'applied'], ['r:1', 'label', 'x'.repeat(61), 'rejected'], ['r:1', 'e', 1, 'rejected'], ['r:1', 'title', 'x', 'rejected'], ['app', 'col-a', 'Revenue', 'applied'], ['app', 'col-a', 'x'.repeat(31), 'rejected'], ['app', 'col-e', 'x', 'rejected'], ['r:', 'a', 1, 'rejected']]
+    const tries: [string, string, Value, string][] = [['r:1', 'label', 'Jan', 'applied'], ['r:1', 'label', 'x'.repeat(61), 'rejected'], ['r:1', 'j', 1, 'applied'], ['r:1', 'k', 1, 'rejected'], ['r:1', 'title', 'x', 'rejected'], ['app', 'col-a', 'Revenue', 'applied'], ['app', 'col-a', 'x'.repeat(31), 'rejected'], ['app', 'col-k', 'x', 'rejected'], ['r:', 'a', 1, 'rejected']]
     for (const [e, f, v, want] of tries) expect(put(set('A', e, f, v)), `${e}/${f}`).toBe(want)
   })
   it('a row deleted while someone edits it asks, in both orders', () => {

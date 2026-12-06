@@ -17,9 +17,10 @@ describe('parseTable', () => {
     expect(t.rows).toEqual([['1', 2], ['3', 4]])
   })
   it('keeps to the size of a workspace table and says what it left out', () => {
-    const wide = parseTable('L,a,b,c,d,e,f\nx,1,2,3,4,5,6')
-    expect(wide.columns).toEqual(['a', 'b', 'c', 'd'])
-    expect(wide.rows).toEqual([['x', 1, 2, 3, 4]])
+    const wide = parseTable('L,a,b,c,d,e,f,g,h,i,j,k,l\nx,1,2,3,4,5,6,7,8,9,10,11,12')
+    expect(wide.columns).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'])
+    expect(wide.rows).toEqual([['x', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]])
+    expect(wide.notes).toEqual(['Only the first 10 columns of numbers were used.'])
     const long = parseTable(['L,v', ...Array.from({ length: 70 }, (_, i) => `r${i},${i}`)].join('\n'))
     expect(long.rows.length).toBe(50)
     expect(long.notes).toEqual(['Only the first 50 rows were used.'])
