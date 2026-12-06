@@ -1,8 +1,7 @@
 # StateSync Web: research and build blueprint
 
 Problem statement 01SNH-WD-01.
-
-**Status, 6 December 2026.** Phases 0 to 9 are built, and each gate passed. Live at https://statesync-web.statesync-web.workers.dev (tag `live-2026-12-06-5`). All seven must-haves in 4.2 are built. Of the should-haves, the device list with revoke, the "that device is not connected now" notice and the "what changed while you were away" summary are built; the time scrubber is not. Added after the plan: a landing page, CSV upload on the Data step, seven sample tables, and a calculator that asks for a calculation when given a whole column. Tested on a Windows laptop and an Android phone. Not tested: a real iPhone and the venue network. What each check covers is in [security.md](security.md), and the demo is in [demo.md](demo.md). Sections below are the plan as written before the build.
+ Phases 0 to 9 are built, and each gate passed. Live at https://statesync-web.statesync-web.workers.dev (tag `live-2026-12-06-5`). All seven must-haves in 4.2 are built. Of the should-haves, the device list with revoke, the "that device is not connected now" notice and the "what changed while you were away" summary are built; the time scrubber is not. Added after the plan: a landing page, CSV upload on the Data step, seven sample tables, and a calculator that asks for a calculation when given a whole column. Tested on a Windows laptop and an Android phone. Not tested: a real iPhone and the venue network. What each check covers is in [security.md](security.md), and the demo is in [demo.md](demo.md). Sections below are the plan as written before the build.
 
 Labels used below: **[source]** links to a page that was read or found in search, **[tested]** was run on this machine, **[design]** is a proposal that has not been built yet.
 
@@ -292,12 +291,3 @@ tests/        random schedules and Playwright multi-device
 | Connection | WebSocket | HTTP | Automatic |
 
 Only one host runs at a time. Two live databases could disagree. Phases 0 and 1 share one deploy, because the phone camera needs the live HTTPS URL.
-
-## 12. Needed from you
-
-1. **Approval** of this plan.
-2. **A free Cloudflare account.** You create it and log in yourself; I run the deploy after your go-ahead.
-3. **Your phone** for phase 1, and whether it is Android or iPhone.
-4. **Deadline, team size and judging criteria**, if you have them. They change what gets cut, not the design.
-
-Assumed unless you say otherwise: English only, free hosting, name "StateSync", no sign-up for judges.
