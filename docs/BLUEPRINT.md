@@ -74,7 +74,9 @@ Choosing PS 01 still holds. These parts of my first answer were wrong:
 6. **Permission-aware recovery.** Downgraded to viewer while offline? Your edits go to quarantine for the owner to accept or reject. They are neither applied nor lost.
 7. **Chaos panel.** Buttons for judges: cut network, crash tab, duplicate packets, reorder packets, skew the clock by a day. Invite them to break it.
 
-**Should have:** time scrubber (replay the session), "what changed while you were away", "laptop went dark 2 min ago and may hold unsent edits" notice, device list with revoke.
+**Should have:** time scrubber (replay the session), "what changed while you were away", "laptop went dark 2 min ago and may hold unsent edits" notice, device list with revoke, **CSV import** (a file of your own in place of hand entry).
+
+**CSV import (built).** The Data stage takes a `.csv`, `.tsv` or `.txt` file up to ~1 MB: first column labels, up to four columns of numbers. The file is untrusted, so every cell is validated and clipped to the workspace limits (50 rows, 4 columns, names to 30/60 chars); it reads `,` `;` and tab separators, strips `$ € £ ₹ ¥` and `%` and thousands separators, drops the Excel BOM, and shows a note for anything trimmed or left empty. Spreadsheet files (`.xlsx`, `.ods`, `.numbers`) are refused with a "save as CSV first" message. This is lenient about formatting but strict about size, and keeps the product about preserving a small dashboard's working state rather than bulk data loading.
 
 **Deliberately excluded:** AI features, rich-text co-editing, chat, native apps, plugins. Each adds failure modes and none earns marks against this PS.
 
@@ -179,7 +181,7 @@ This was decoded from generated pixels, **not through a real camera**. Glare, fo
 **Screens**
 
 1. **Landing:** one line, one button. A guest workspace is created instantly, with no sign-up in front of judges.
-2. **Studio:** stage bar, canvas, inspector, calculator. On phones the inspector becomes a bottom sheet.
+2. **Studio:** stage bar, canvas, inspector, calculator. On phones the inspector becomes a bottom sheet. The Data stage offers sample data, an empty table, or a CSV upload of your own.
 3. **Resume card:** shown on open when there is something to resume, with the receipt.
 4. **Conflicts:** base, yours, theirs. Keep one or type a third.
 5. **Light Beam:** send and receive.
