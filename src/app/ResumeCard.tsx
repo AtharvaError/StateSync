@@ -5,6 +5,7 @@ import { BeamButton } from './LightBeam'
 import { toast } from './Toast'
 import { setUi } from './ui'
 import { ago, asked, fieldName, sentence, since, type Line, type Receipt, type Resume } from './resume'
+import { changesSince, describe, type Away } from './away'
 
 /** "You were here." Shown when another of your devices has a newer moment than this one. */
 export function ResumeCard({ resume }: { resume: Resume }) {
@@ -61,6 +62,40 @@ export function ResumeCard({ resume }: { resume: Resume }) {
         <button className="btn" onClick={resume.dismiss}>Stay where I am</button>
         {!lane.online && <BeamButton kind="receive">Scan its Light Beam</BeamButton>}
       </div>
+    </section>
+  )
+}
+
+/** What other devices changed while this one was away. Waits while a resume card asks its own question. */
+export function AwayCard({ away, resume }: { away: Away; resume: Resume }) {
+  const session = useSession()
+  const m = useModel()
+  const span = away.span
+  if (!span || resume.offer || !session.replica) return null
+  const groups = describe(session, m, changesSince(session.replica.state, span.from, span.to ?? Infinity, session.me.device))
+  if (!groups.length) return null
+  const count = groups.reduce((n, g) => n + g.count, 0)
+  return (
+    <section aria-labelledby="away-title" data-testid="away" onMouseDown={keepTyping} className="panel mt-4 animate-reveal p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-mono text-xs tracking-[0.2em] text-teal uppercase">While you were away</p>
+          <h2 id="away-title" className="mt-1 text-xl font-semibold">
+            {count} {count === 1 ? 'change' : 'changes'} from {groups.length === 1 ? groups[0]!.who.replace(/^Your /, 'your ') : `${groups.length} devices`}
+          </h2>
+        </div>
+        <button className="btn" onClick={away.dismiss}>Got it</button>
+      </div>
+      <ul className="mt-3 divide-y divide-line border-t border-line">
+        {groups.map((g) => (
+          <li key={g.device} className="py-3">
+            {groups.length > 1 && <p className="font-semibold">{g.who}</p>}
+            <ul className="list-disc pl-5 text-hush marker:text-teal">
+              {g.lines.map((l) => <li key={l} className="break-words">{l[0]!.toUpperCase() + l.slice(1)}</li>)}
+            </ul>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

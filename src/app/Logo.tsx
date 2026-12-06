@@ -26,9 +26,9 @@ export function Logo({ className = 'size-9', blink = false }: { className?: stri
 }
 
 /** Mark and name together, for places that introduce the product. */
-export const Wordmark = ({ blink = false }: { blink?: boolean }) => (
+export const Wordmark = ({ blink = false, light = false }: { blink?: boolean; light?: boolean }) => (
   <span className="inline-flex items-center gap-2.5">
     <Logo className="size-9 shadow-md shadow-violet/25 rounded-[0.6rem]" blink={blink} />
-    <span className="font-display text-xl font-bold tracking-tight">State<span className="text-violet">Sync</span></span>
+    <span className="font-display text-xl font-bold tracking-tight">State<span className={light ? 'text-lime' : 'text-violet'}>Sync</span></span>
   </span>
 )

@@ -9,7 +9,8 @@ import { Pairing, Waiting } from './Pairing'
 import { shownPanel, Side } from './Panels'
 import { Publish, PublishBanner } from './Publish'
 import { useResume } from './resume'
-import { ReceiptBar, ResumeCard } from './ResumeCard'
+import { AwayCard, ReceiptBar, ResumeCard } from './ResumeCard'
+import { useAway } from './away'
 import { useStatus } from './status'
 import { Logo } from './Logo'
 import { TextField } from './TextField'
@@ -30,6 +31,7 @@ export function Studio() {
   // Also a device that was refused: it has nothing to show.
   const waiting = session.status.access === 'waiting' || (session.status.access === 'revoked' && session.replica?.state.rev === 0)
   const resume = useResume(session)
+  const away = useAway(session)
 
   useEffect(() => {
     document.title = m.name ? `${m.name} – StateSync` : 'StateSync'
@@ -100,6 +102,7 @@ export function Studio() {
       <Pairing />
       <ResumeCard resume={resume} />
       <ReceiptBar resume={resume} />
+      <AwayCard away={away} resume={resume} />
       <PublishBanner view={view} />
       <BeamBanner />
         <div className="flex flex-col gap-6 pt-6 lg:flex-row">

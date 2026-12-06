@@ -1,7 +1,9 @@
 import { useRef } from 'react'
 import { COLUMNS, type Value } from '../engine/op'
-import { addColumn, addRow, addSample, MAX_ROWS, remove, SAMPLES, useModel, useSession } from './model'
+import { MAX_FILE, parseTable } from './csv'
+import { addColumn, addRow, addSample, importTable, MAX_ROWS, remove, SAMPLES, useModel, useSession, type SampleName } from './model'
 import { parseNumber, TextField } from './TextField'
+import { toast } from './Toast'
 import { useUi } from './ui'
 
 const number = (v: Value | undefined) => (typeof v === 'number' ? String(v) : '')
@@ -17,6 +19,35 @@ function Spark({ values }: { values: number[] }) {
   )
 }
 
+/** A CSV file from this machine in place of the table. A label around a hidden file input: the system opens its own file picker. */
+function Upload() {
+  const session = useSession()
+  async function take(f: File) {
+    if (/\.(xlsx?|ods|numbers)$/i.test(f.name)) return toast('Save the sheet as CSV first: in Excel, File, Save As, CSV. In Google Sheets, File, Download, CSV.')
+    if (f.size > MAX_FILE) return toast('That file is too large. A table holds up to ' + MAX_ROWS + ' rows.')
+    try {
+      importTable(session, parseTable(await f.text()), f.name)
+    } catch (e) {
+      toast('Nothing was loaded. ' + (e instanceof Error ? e.message : 'That file could not be read.'))
+    }
+  }
+  return (
+    <label className="btn cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-violet">
+      Upload a CSV file
+      <input
+        type="file"
+        accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+        className="sr-only"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = '' // the same file again must load again
+          if (f) void take(f)
+        }}
+      />
+    </label>
+  )
+}
+
 export function DataStage() {
   const session = useSession()
   const m = useModel()
@@ -28,9 +59,10 @@ export function DataStage() {
       <section className="glow-card max-w-3xl p-6 sm:p-8">
         <p className="text-sm font-semibold tracking-widest text-teal uppercase">Step 1 of 4</p>
         <h2 className="mt-2 text-3xl font-semibold">Start with data</h2>
-        <p className="mt-2 text-dim">A dashboard is drawn from a small table. Use the sample year of sales, pick another sample, or begin with an empty table.</p>
+        <p className="mt-2 text-dim">A dashboard is drawn from a small table. Use the sample year of sales, upload a CSV file of your own, pick another sample, or begin with an empty table.</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <button className="btn btn-solid" onClick={() => addSample(session)}>Use sample data</button>
+          <Upload />
           <button
             className="btn"
             onClick={() => {
@@ -43,7 +75,7 @@ export function DataStage() {
         </div>
         <h3 className="mt-8 text-lg font-semibold">More samples</h3>
         <ul className="mt-3 grid gap-3 sm:grid-cols-3">
-          {(['traffic', 'cafe', 'energy'] as const).map((k) => (
+          {(Object.keys(SAMPLES) as SampleName[]).filter((k) => k !== 'sales').map((k) => (
             <li key={k}>
               <button className="choice group h-full" onClick={() => addSample(session, k)}>
                 <Spark values={SAMPLES[k].rows.map((r) => r[1])} />
@@ -67,6 +99,7 @@ export function DataStage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-semibold">Data</h2>
         <div className="flex flex-wrap gap-3">
+          <Upload />
           <button className="btn" disabled={m.columns.length >= COLUMNS.length} onClick={() => addColumn(session, m)}>Add column</button>
           <button
             className="btn"

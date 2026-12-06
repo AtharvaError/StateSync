@@ -4,6 +4,7 @@ import { freeSpot, problems as blockers, readDashboard, things, type Model, type
 import { quote, type Result } from '../engine/formula'
 import { COLUMNS, hasLife, STAGES, type SetOp, type Value } from '../engine/op'
 import { FULL, type Session } from '../sync/session'
+import type { Table } from './csv'
 import { toast } from './Toast'
 import { getUi, type Stage } from './ui'
 
@@ -137,6 +138,24 @@ export const SAMPLES = {
       ['Jul', 470, 170, 49], ['Aug', 420, 175, 50], ['Sep', 320, 215, 62], ['Oct', 210, 290, 83], ['Nov', 120, 370, 106], ['Dec', 80, 425, 122],
     ],
   },
+  running: {
+    name: 'Running log', about: '10 weeks of distance, runs and calories', columns: ['Km', 'Runs', 'Calories'],
+    rows: [
+      ['Week 1', 12, 3, 820], ['Week 2', 15, 3, 1010], ['Week 3', 14, 3, 960], ['Week 4', 18, 4, 1220], ['Week 5', 20, 4, 1360],
+      ['Week 6', 17, 3, 1150], ['Week 7', 23, 4, 1560], ['Week 8', 25, 5, 1700], ['Week 9', 21, 4, 1430], ['Week 10', 28, 5, 1900],
+    ],
+  },
+  exams: {
+    name: 'Exam results', about: '8 students, marks in maths, science and English', columns: ['Maths', 'Science', 'English'],
+    rows: [['Asha', 78, 85, 72], ['Ben', 64, 70, 81], ['Chen', 91, 88, 79], ['Dara', 55, 62, 74], ['Eli', 83, 76, 90], ['Fatima', 88, 93, 85], ['Gabe', 70, 58, 66], ['Hana', 95, 90, 88]],
+  },
+  weather: {
+    name: 'City weather', about: '12 months of rain, sunshine and temperature', columns: ['Rain mm', 'Sun hours', 'Avg °C'],
+    rows: [
+      ['Jan', 78, 62, 4], ['Feb', 61, 79, 5], ['Mar', 55, 115, 8], ['Apr', 48, 160, 11], ['May', 52, 198, 15], ['Jun', 45, 205, 18],
+      ['Jul', 40, 220, 20], ['Aug', 51, 200, 20], ['Sep', 58, 150, 17], ['Oct', 82, 108, 13], ['Nov', 90, 70, 8], ['Dec', 86, 52, 5],
+    ],
+  },
 } satisfies Record<string, Sample>
 export type SampleName = keyof typeof SAMPLES
 
@@ -152,6 +171,32 @@ export function addSample(s: Session, which: SampleName = 'sales') {
     cells.forEach((v, c) => set(r, COLUMNS[c]!, v))
   })
   if (!s.get('app', 'name')) set('app', 'name', sample.name)
+}
+
+/** Puts a table from a file in place of the current one. One Undo brings the old table back. */
+export function importTable(s: Session, t: Table, file: string) {
+  const set = (e: string, f: string, v: Value) => act(() => s.edit(e, f, v))
+  const old = read(s)
+  const names = COLUMNS.map((c) => String(s.get('app', `col-${c}`) ?? ''))
+  for (const r of old.rows) set(r.id, 'alive', false)
+  COLUMNS.forEach((c, i) => {
+    if (names[i] !== (t.columns[i] ?? '')) set('app', `col-${c}`, t.columns[i] ?? '')
+  })
+  const made = t.rows.map(([label, ...values]) => {
+    const r = addRow(s, label)
+    values.forEach((v, i) => v !== '' && set(r, COLUMNS[i]!, v))
+    return r
+  })
+  if (!s.get('app', 'name')) set('app', 'name', file.replace(/\.[^.]*$/, '').slice(0, 120))
+  const said = `Loaded ${made.length} ${made.length === 1 ? 'row' : 'rows'} and ${t.columns.length} ${t.columns.length === 1 ? 'column' : 'columns'} from ${file}.`
+  toast([said, ...t.notes].join(' '), {
+    label: 'Undo',
+    run: () => {
+      for (const r of made) set(r, 'alive', false)
+      for (const r of old.rows) set(r.id, 'alive', true)
+      COLUMNS.forEach((c, i) => String(s.get('app', `col-${c}`) ?? '') !== names[i] && set('app', `col-${c}`, names[i]!))
+    },
+  })
 }
 
 /** Back to the same start before every demonstration, on every device of the workspace. Only in chaos mode. */

@@ -124,7 +124,8 @@ export async function finishErase(): Promise<void> {
   const gone = await Promise.all([`ss-${ws}`, `ss-moment-${ws}`].map((name) => new Promise<boolean>((done) => {
     const q = indexedDB.deleteDatabase(name)
     q.onsuccess = () => done(true)
-    q.onerror = q.onblocked = () => done(false)
+    // "Blocked" is not "failed": the deletion goes on as soon as the other tab lets go. If this page closes first, the mark stays and the next start tries again.
+    q.onerror = () => done(false)
   })))
   if (gone.every(Boolean)) localStorage.removeItem(ERASE)
 }

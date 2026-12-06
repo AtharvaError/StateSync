@@ -46,6 +46,8 @@ export class Store {
         d.createObjectStore('entries', { keyPath: 'rev' })
         d.createObjectStore('pending', { keyPath: 'seq' })
       },
+      // Another tab is deleting this workspace's copy, after the workspace itself was deleted: let go, or the copy stays on the device.
+      blocking: (_now, _next, e) => (e.target as IDBDatabase).close(),
     })
     const tx = db.transaction(['meta', 'entries', 'pending'], 'readwrite', { durability: 'strict' })
     const [saved, epoch, parcels] = await atomic(tx, async (): Promise<[Saved, number, Carried[]]> => {
