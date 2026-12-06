@@ -155,11 +155,17 @@ function Choice({ name, label, checked, pick, swatch }: { name: string; label: s
   )
 }
 
+const SHOWN = 24
+
 function Calculator({ model: m }: { model: Model }) {
   const session = useSession()
   const { calc, selected } = useUi()
   const r = calc.input.trim() ? evaluate(calc.input, m.table) : null
-  const out = !r ? '' : !r.ok ? r.error : r.kind === 'one' ? exact(r.value) : `${r.values.length} values, total ${exact(headline(r))}`
+  // A whole column: the short line is kept with the moment (at most 80 characters), the values row by row only shown.
+  const rows = r?.ok && r.kind === 'rows' ? r.values : null
+  const filled = rows?.filter((x): x is number => x !== null) ?? []
+  const average = filled.length ? filled.reduce((a, b) => a + b, 0) / filled.length : null
+  const out = !r ? '' : !r.ok ? r.error : r.kind === 'one' ? exact(r.value) : `${r.values.length} values · total ${exact(headline(r))} · average ${exact(average)}`
   const widget = m.widgets.find((w) => w.id === selected)
   const keep = () => {
     if (r?.ok) setUi({ calc: { input: '', tape: [...calc.tape, { src: calc.input.trim(), out }].slice(-20) } })
@@ -191,6 +197,17 @@ function Calculator({ model: m }: { model: Model }) {
       <p className="min-h-6 break-words" aria-live="polite" data-testid="calc-out">
         {r && (r.ok ? <strong>= {out}</strong> : <span className="text-sm text-dim">{out}</span>)}
       </p>
+      {rows && (
+        <ul className="-mt-2 grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-3 gap-y-1 text-sm" aria-label="Values by row" data-testid="calc-rows">
+          {rows.slice(0, SHOWN).map((v, i) => (
+            <li key={i} className="flex justify-between gap-2 border-b border-line py-0.5">
+              <span className="truncate text-dim">{m.rows[i]?.label || `Row ${i + 1}`}</span>
+              <span className="font-semibold tabular-nums">{v === null ? '–' : exact(v)}</span>
+            </li>
+          ))}
+          {rows.length > SHOWN && <li className="py-0.5 text-dim">and {rows.length - SHOWN} more</li>}
+        </ul>
+      )}
       <div className="flex flex-wrap gap-2">
         <button className="btn" disabled={!r?.ok} onClick={keep}>Keep result</button>
         <button className="btn" disabled={!r?.ok} onClick={() => use(calc.input.trim())}>{widget ? 'Use in widget' : 'Make a widget'}</button>
