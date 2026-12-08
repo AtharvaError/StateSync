@@ -3,14 +3,20 @@ import { useEffect, useState } from 'react'
 import { Wordmark } from './Logo'
 import { SAMPLES } from './model'
 
-export function Landing({ busy, error, onCreate }: { busy: boolean; error: string; onCreate: () => void }) {
+/** `back`: shown to someone who already has a workspace and came here from it. */
+export function Landing({ busy, error, onCreate, back }: { busy: boolean; error: string; onCreate: () => void; back?: () => void }) {
   // Whoever asked the system for less motion gets a still demo. ponytail: no pause button (removed on request), so WCAG 2.2.2 is met only for them; add one back if that matters.
   const [still] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   return (
     <div id="top">
       <section className="on-dark relative isolate overflow-hidden rounded-b-[2.5rem] deep-space text-white">
-        <header className="mx-auto max-w-6xl px-4 pt-6">
+        <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 pt-6">
           <p><Wordmark blink light /></p>
+          {back && (
+            <button className="min-h-11 rounded-full border border-white/25 px-4 text-sm font-medium text-white transition hover:border-white/60" onClick={back}>
+              Back to your workspace <span aria-hidden="true">→</span>
+            </button>
+          )}
         </header>
 
         <main className="mx-auto grid max-w-6xl items-center gap-14 px-4 pt-12 pb-16 sm:pt-20 lg:grid-cols-[1.05fr_1fr] lg:gap-10">

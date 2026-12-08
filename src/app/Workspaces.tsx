@@ -59,7 +59,10 @@ export function Workspaces() {
   return (
     <>
       <button className="-m-1 grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl p-1 transition hover:bg-paper" aria-haspopup="dialog" aria-label="Your workspaces" onClick={open}>
-        <Logo className="size-9 rounded-[0.6rem] shadow-md shadow-violet/25" />
+        <span className="flex items-center gap-1">
+          <Logo className="size-9 rounded-[0.6rem] shadow-md shadow-violet/25" />
+          <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 text-dim"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </span>
       </button>
       <dialog ref={box} aria-labelledby="ws-title" className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-0 text-ink shadow-2xl backdrop:bg-ink/40" data-testid="workspaces">
         <div className="p-5">
@@ -90,6 +93,7 @@ export function Workspaces() {
           <button className="btn btn-solid mt-4 w-full" disabled={busy || full} onClick={() => void create()}>New workspace</button>
           {full && <p className="mt-2 text-sm text-dim">This browser holds {MAX_WORKSPACES} workspaces, the most it can. Delete one under Devices to make room.</p>}
           {error && <p role="alert" className="mt-3 font-semibold text-signal">{error}</p>}
+          <a href="/home" className="mt-3 inline-flex min-h-11 items-center text-sm underline underline-offset-4">StateSync home page</a>
         </div>
       </dialog>
     </>

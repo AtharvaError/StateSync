@@ -94,6 +94,20 @@ export function Gate({ children }: { children: ReactNode }) {
         {alert}
       </Page>
     )
+  // The landing page on purpose, also for someone who has a workspace. Making one there adds it next to the others.
+  if (location.pathname === '/home')
+    return (
+      <Landing
+        busy={busy}
+        error={error}
+        onCreate={() => void run(async () => {
+          const made = await createWorkspace()
+          history.replaceState(null, '', '/')
+          return made
+        })}
+        back={me && me !== 'loading' ? () => location.assign('/') : undefined}
+      />
+    )
   if (me === 'loading') return <Page><p>Opening.</p></Page>
   if (!me) return <Landing busy={busy} error={error} onCreate={() => void run(createWorkspace)} />
   return (

@@ -35,6 +35,20 @@ function App() {
     navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })
     void updateServiceWorker()
   }
+  // A page opened from a kept copy finds the newer version a moment later. Until a person has pressed or typed anything, take it at once:
+  // nobody is interrupted. After that, only the notice: a page never reloads under someone's hands.
+  const [touched, setTouched] = useState(false)
+  useEffect(() => {
+    const mark = () => setTouched(true)
+    const hands = ['pointerdown', 'keydown'] as const
+    for (const k of hands) addEventListener(k, mark, { capture: true, once: true })
+    return () => {
+      for (const k of hands) removeEventListener(k, mark, { capture: true })
+    }
+  }, [])
+  useEffect(() => {
+    if (stale && !touched) reload()
+  }, [stale])
   const notice = stale && (
     <p className="flex items-center justify-between gap-4 border-b border-line px-4 py-2">
       A new version is ready.

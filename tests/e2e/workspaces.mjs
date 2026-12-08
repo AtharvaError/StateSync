@@ -72,6 +72,31 @@ try {
   assert.equal(await p.locator('[data-widget]').count(), 0, 'a widget of the other workspace leaked in')
   ok('switching back and forth opens each workspace where it was left, and a reload keeps the last one')
 
+  // The home page from inside a workspace, and back; making one there adds it next to the others.
+  d = await menu()
+  await d.getByRole('link', { name: 'StateSync home page' }).click()
+  await p.getByRole('heading', { name: /Pull the plug/ }).waitFor()
+  await p.getByRole('button', { name: 'Back to your workspace' }).click()
+  await studio()
+  assert.equal(await name(), 'City weather', 'back from the home page, but not to the same workspace')
+  await p.goto(`${BASE}/home`)
+  await p.getByRole('button', { name: 'Create a workspace' }).click()
+  await p.getByRole('heading', { name: 'Start with data' }).waitFor()
+  assert.equal(new URL(p.url()).pathname, '/', 'still on the home page address after making a workspace')
+  assert.equal((await entries()).length, 3, 'making one on the home page replaced a workspace instead of adding one')
+  await p.keyboard.press('Escape')
+  // Not needed further: away with it, back to City weather.
+  await p.getByRole('button', { name: 'Devices', exact: true }).click()
+  await p.getByRole('button', { name: 'Delete this workspace' }).click()
+  await p.getByLabel('Type DELETE to confirm').fill('DELETE')
+  await Promise.all([p.waitForEvent('load'), p.getByRole('button', { name: 'Delete for ever' }).click()])
+  await studio()
+  d = await menu()
+  await d.getByRole('button', { name: /City weather/ }).click()
+  await studio()
+  await saved()
+  ok('the home page opens from the menu, leads back to the same workspace, and adds new workspaces there')
+
   // Another device joins the one that is open, and only that one.
   await p.getByRole('button', { name: 'Devices', exact: true }).click()
   await p.getByRole('button', { name: 'Add my device' }).click()

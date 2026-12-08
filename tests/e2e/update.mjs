@@ -61,6 +61,28 @@ try {
   await sleep(1500)
   assert.deepEqual([await label.inputValue(), await head()], ['Apr half', before], 'pressing in the chaos panel saved the half word')
   console.log('ok   the chaos panel does not end what is being typed')
+
+  // Opened again from a link, nothing touched yet: the newer version is taken at once, without asking.
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  const first = await ctx.newPage()
+  await first.goto(BASE)
+  await first.getByRole('button', { name: 'Create a workspace' }).waitFor()
+  await first.evaluate(() => navigator.serviceWorker.ready)
+  await first.close()
+  fs.writeFileSync(SW, `${original}\n// a newer version, opened from a link`)
+  const q = await ctx.newPage()
+  q.setDefaultTimeout(30_000)
+  const loads = []
+  q.on('load', () => loads.push(Date.now()))
+  await q.goto(BASE)
+  for (let i = 0; i < 25 && loads.length < 2; i++) {
+    await q.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update()).catch(() => {}) // the local server needs a moment to serve the changed file
+    await sleep(800)
+  }
+  assert.ok(loads.length >= 2, 'the page stayed on the old version')
+  await q.getByRole('button', { name: 'Create a workspace' }).waitFor()
+  assert.equal(await q.getByText('A new version is ready').count(), 0, 'it asked instead of updating')
+  console.log('ok   opened again with nothing touched yet: the newer version is taken at once')
 } catch (e) {
   console.log(e)
   process.exitCode = 1
