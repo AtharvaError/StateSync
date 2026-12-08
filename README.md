@@ -4,7 +4,7 @@
 
 Build a small dashboard, then pull the plug, close the browser or pick up your phone: the half-typed word, the open panel, the selected chart and the exact step of the workflow are waiting where you left them, on any of your devices, with or without internet.
 
-**Live:** https://statesync-web.statesync-web.workers.dev
+**Live:** [statesync-web.statesync-web.workers.dev](https://statesync-web.statesync-web.workers.dev/home) (opens at the start page every time; Ctrl+click or ⌘+click to keep this page open)
 
 ---
 
