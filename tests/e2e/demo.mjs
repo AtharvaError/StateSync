@@ -1,4 +1,4 @@
-// The four-minute demo (demo.md), step by step, again and again on the same two devices.
+// The four-minute demo, step by step, again and again on the same two devices.
 // Usage: node tests/e2e/demo.mjs [baseUrl] [rounds]
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

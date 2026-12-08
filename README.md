@@ -18,7 +18,7 @@
 ## Project layout
 
 ```
-├── docs/                 blueprint.md (design and decisions), demo.md (demo script), security.md (threats and checks)
+├── docs/                 blueprint.md (design and decisions), security.md (threats and checks)
 ├── public/               icon and response headers
 ├── src/
 │   ├── app/              the screens (React): landing page, studio, panels, charts, Light Beam
@@ -49,7 +49,7 @@ node tests/tools/with-server.mjs tests/e2e/studio.mjs         # one browser suit
 node tests/e2e/resume.mjs https://statesync-web.statesync-web.workers.dev   # a suite against the live site
 ```
 
-Every suite and what it checks is listed in [docs/security.md](docs/security.md). The demo, step by step, is in [docs/demo.md](docs/demo.md), and the design in [docs/blueprint.md](docs/blueprint.md).
+Every suite and what it checks is listed in [docs/security.md](docs/security.md). The design is in [docs/blueprint.md](docs/blueprint.md).
 
 ## Built with
 
